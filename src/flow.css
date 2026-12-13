@@ -86,3 +86,30 @@
   .topbar .theme-opt { padding-inline:5px; }
   .topbar .tab { font-size:12px; }
 }
+
+/* The console guide shares the page with the active prompt or review. */
+.coach.flow { margin: 12px auto; padding: 16px 20px; border:1px solid var(--border-card); border-radius:16px; background:var(--panel); font-size:14px; }
+.coach summary { cursor:pointer; font-weight:700; }
+.coach a { display:inline-block; margin-top:10px; }
+.coach ol { padding:0; list-style:none; counter-reset:guide; }
+.coach li { counter-increment:guide; padding:9px 0 9px 32px; position:relative; }
+.coach li::before { content:counter(guide); position:absolute; left:0; width:23px; text-align:center; border-radius:50%; background:var(--input-bg); }
+.coach li[aria-current]::before { background:var(--mint); color:var(--mint-ink); }
+.coach li:not([aria-current]) b { color:var(--text-body); }
+.coach li p { margin:4px 0; }
+@media(min-width:1050px) {
+  .stage:has(.coach:not([hidden])) { display:grid; grid-template-columns:minmax(0,800px) 288px; justify-content:center; gap:32px; align-items:start; }
+  .coach.flow { grid-column:2; grid-row:1; position:sticky; top:100px; max-height:calc(100dvh - 120px); overflow:auto; width:100%; }
+  .stage:has(.coach:not([hidden])) > .view.flow { grid-area:1 / 1; width:100%; }
+}
+.story .branches { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:24px 0; }
+.branches article { padding:18px; border-radius:12px; background:var(--input-bg); border-top:3px solid var(--mint); }
+.branches article + article { border-color:var(--warn); }
+.branches article + article :is(small,strong) { color:var(--warn); }
+.branches h3 { margin-top:12px; }
+.swatches,.totals,.receipt { display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-height:48px; }
+.swatches span { padding:8px 16px; border-radius:8px; color:white; background:#2254bd; }
+.swatches span:last-child { background:#00736b; }
+.totals { font:bold 28px monospace; }
+.receipt { border-top:1px dashed var(--border-input); justify-content:space-between; padding-top:12px; }
+@media(max-width:650px) { .story .branches { grid-template-columns:1fr; } }

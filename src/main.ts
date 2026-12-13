@@ -598,9 +598,15 @@ function currentModel(): SupportedModel {
   return ($<HTMLSelectElement>('modelSelect').value as SupportedModel) || 'gemini-3.5-flash-lite'
 }
 
-type AppTab = 'understand' | 'verify' | 'advanced' | 'check' | 'shadow' | 'timeline' | 'architecture' | 'guide'
+type AppTab = 'understand' | 'verify' | 'advanced' | 'check' | 'shadow' | 'timeline' | 'architecture' | 'guide' | 'about'
 
+let previousTab: AppTab = 'understand'
 function showTab(tab: AppTab): void {
+  if (tab !== 'about') {
+    previousTab = tab
+    if (location.hash === '#how-it-works') history.replaceState(null, '', location.pathname + location.search)
+  }
+  document.querySelector<HTMLElement>('.coach')!.hidden = tab !== 'understand' && tab !== 'verify'
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((btn) => {
     const selected = btn.dataset.tab === (['check','shadow','architecture','guide'].includes(tab) ? 'advanced' : tab)
     btn.classList.toggle('active', selected)
@@ -608,9 +614,10 @@ function showTab(tab: AppTab): void {
     else btn.removeAttribute('aria-current')
   })
   window.scrollTo(0, 0)
-  ;(['understand', 'verify', 'advanced', 'check', 'shadow', 'timeline', 'architecture', 'guide'] as const).forEach((name) => {
+  ;(['understand', 'verify', 'advanced', 'check', 'shadow', 'timeline', 'architecture', 'guide', 'about'] as const).forEach((name) => {
     $(`view-${name}`).hidden = name !== tab
   })
+  if (tab === 'about') document.querySelector<HTMLElement>('#view-about h1')!.focus()
   if (tab === 'timeline') {
     requestAnimationFrame(updateRailIndicator)
   }
@@ -2204,7 +2211,11 @@ $<HTMLTextAreaElement>('pricingEditor').value = BUGGY_PRICING_CODE
 renderShadowGate()
 renderTimeline()
 initFlow(showTab, state => applySandboxState(state as SandboxApiState))
-showTab('understand')
+function routeGuide() {
+  showTab(location.hash === '#how-it-works' ? 'about' : previousTab)
+}
+window.addEventListener('hashchange', routeGuide)
+routeGuide()
 loadRealWorldScenarios().catch(console.error)
 loadSandboxState().catch(console.error)
 loadEvalReport().catch(console.error)

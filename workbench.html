@@ -78,6 +78,50 @@
   </header>
 
   <main class="stage">
+    <aside class="coach flow" hidden aria-label="Console guide">
+      <details id="steps">
+        <summary>Step-by-step guide <small id="stepCount"></small></summary>
+        <ol id="stepList">
+          <li><b>Describe the change</b><p>Type what you want and what should stay the same. Choose Explain my prompt, or pick an example to start.</p></li>
+          <li><b>Review the forecast</b><p>Read the risks and checks. Answer the optional question if UndoAI missed something.</p></li>
+          <li><b>Give your agent the prompt</b><p>Edit the improved prompt, copy it into your coding agent and ask for a Git diff. Then choose Verify agent changes.</p></li>
+          <li><b>Compare the edits</b><p>Paste the changes or both versions of a file. Remove secrets and choose Check my changes.</p></li>
+          <li><b>Decide what to keep</b><p>Review the evidence. Send the follow-up to your agent for any fixes, then check again and run your project tests.</p></li>
+        </ol>
+      </details>
+      <a href="#how-it-works">How UndoAI works ↗</a>
+    </aside>
+    <section id="view-about" class="view flow" hidden>
+      <small>UNDOAI / HOW IT WORKS</small>
+      <h1 tabindex="-1">You asked for a new color.<br><em>Why is checkout free?</em></h1>
+      <p class="plain">UndoAI helps you explain what you want to a coding agent, then check whether its edits went beyond your request.</p>
+      <div class="composer story">
+        <small>01 / YOUR PROMPT</small>
+        <h2>“Make the checkout button teal.”</h2>
+        <p>UndoAI suggests a boundary before you start. Keep the price and discount rules unchanged. Copy the revised request into your agent.</p>
+        <small>02 / THE AGENT RETURNS TWO FILES</small>
+        <div class="branches">
+          <article><small>✓ REQUESTED · theme.css</small><h3>Button color</h3>
+            <div class="swatches"><span>Blue</span> → <span>Teal</span></div>
+            <p>The button looks right.</p><code>background: teal</code></article>
+          <article><small>! UNEXPECTED · cart.ts</small><h3>Checkout total</h3>
+            <div class="totals">90 → <strong>0</strong></div>
+            <p>The cart subtracts all 100 credits instead of the 10-credit discount.</p><code>amount − amount</code></article>
+        </div>
+        <small>03 / VERIFY THE RESULT</small>
+        <h2>Keep the teal. Fix the math.</h2>
+        <p>Paste the edits into Verify. UndoAI checks the text against your request and suggests a follow-up. Ask the agent to restore the discount formula, then test the total.</p>
+        <div class="receipt"><span>Expected after repair</span><b>100 − 10 = 90</b></div>
+      </div>
+      <div class="flow-row"><button class="go" data-open="verify">Open Verify →</button><button data-open="understand">Write a prompt</button></div>
+      <p>In Verify, choose “Try a guided example” to load these two edits.</p>
+      <h2>What can UndoAI check?</h2>
+      <div class="flow-grid">
+        <article class="flow-box"><small>PASTED CODE</small><h3>Read the changes</h3>Verify looks for evidence in the lines you share. It cannot run your app or change your files.</article>
+        <article class="flow-box"><small>SANDBOX &amp; LOCAL TOOLS</small><h3>Test behavior</h3>Practice pricing checks in ShadowOS or use the native companion to compare browser journeys in your own project.</article>
+      </div>
+      <button data-open="guide">Explore advanced tools →</button>
+    </section>
     <section id="view-understand" class="view flow">
       <div class="flow-intro">
         <div class="flow-trail"><b>01 &nbsp; Ask</b> <i></i> Understand <i></i> Build <i></i> Verify</div>
@@ -143,7 +187,7 @@
       </section>
     </section>
     <section id="view-advanced" class="view flow" hidden>
-      <small>ADVANCED</small><h1>Developer tools</h1>
+      <a href="#how-it-works">How UndoAI works ↗</a><small>ADVANCED</small><h1>Developer tools</h1>
       <div class="flow-grid"><button data-open="check">Check changes · Replay examples</button><button data-open="shadow">ShadowOS · Test pricing</button><button data-open="architecture">Benchmarks &amp; CLI</button><button data-open="guide">How to use UndoAI</button></div>
       <div class="flow-box"><h2>Downloads</h2><a href="/UndoAI-Native.zip">Native companion</a> &nbsp; <a href="/UndoAI-Demo.html">Rollback demo</a></div>
     </section>

@@ -149,8 +149,33 @@ function showReport(report:Report) {
   root.scrollIntoView({block:'start'})
 }
 
+function initCoach() {
+  const steps = document.querySelectorAll('#stepList li')
+  const details = document.querySelector<HTMLDetailsElement>('#steps')!
+  details.open = matchMedia('(min-width: 1050px)').matches
+  function update() {
+    const verify = !el('view-verify').hidden
+    const current = verify
+      ? el('verifyPanel').hidden ? 0 : el('report').hidden ? 3 : 4
+      : el('forecast').hidden ? 0 : el('brief').matches(':focus') || el('copyStatus').textContent ? 2 : 1
+    el('stepCount').textContent = 'Step ' + (current + 1) + ' of ' + steps.length
+    steps.forEach((step,i) => {
+      if (i === current) step.setAttribute('aria-current','step')
+      else step.removeAttribute('aria-current')
+    })
+  }
+  const observer = new MutationObserver(update)
+  for (const id of ['view-verify','forecast','verifyPanel','report','copyStatus']) {
+    observer.observe(el(id), {attributeFilter:['hidden'],childList:true})
+  }
+  el('brief').addEventListener('focus',update)
+  el('brief').addEventListener('blur',update)
+  update()
+}
+
 export function initFlow(open:(tab:Tab)=>void, apply:(state:Workspace)=>void) {
   invalidate()
+  initCoach()
   const bind = (id:string, fn:()=>void) => { el(id).onclick = fn }
   const error = (e:unknown) => e instanceof Error ? e.message : 'Something went wrong. Please retry.'
   function history() {
