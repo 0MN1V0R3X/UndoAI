@@ -55,6 +55,7 @@ export async function draftPlaywrightCheck(
     throw new Error('Describe what a customer should still be able to do.')
   }
   return postJson<DraftResult>('/api/gemini/draft-check', {
+    allowHosted: true,
     exampleFile,
     exampleCode,
     instruction,
@@ -77,6 +78,7 @@ export async function synthesizeIntentCheck(
   }
 
   return postJson<SynthesizedCheckResult>('/api/gemini/synthesize-check', {
+    allowHosted: true,
     instruction: clean,
     model
   })

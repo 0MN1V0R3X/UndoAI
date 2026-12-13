@@ -6,13 +6,16 @@ import path from 'node:path'
 import { after, describe, it } from 'node:test'
 import { createUndoAiApp } from '../server.ts'
 import {
+  assertSafeHttpsEndpoint,
+  getPruneEndpointUrl,
   reviewChangeWithDualAdapter,
   validateReviewJson
 } from '../src/server/aiReviewer.ts'
+import { buildAdaptionDatasets } from '../evals/adaption-dataset.mjs'
 import { computeBlastRadius } from '../src/server/blastRadius.ts'
 import { fetchPublicGithubFiles, parseGithubRepoUrl } from '../src/server/githubImport.ts'
 import { REAL_WORLD_SCENARIOS, SandboxWorkspace } from '../src/server/sandbox.ts'
-import { resolveSafeWorkspacePath } from '../src/server/security.ts'
+import { isTrustedHost, resolveSafeWorkspacePath } from '../src/server/security.ts'
 import {
   buildContextSimulation,
   buildDamageAndFixProfile,
@@ -291,6 +294,12 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
     assert.match(healthRes.headers.get('content-security-policy') ?? '', /default-src 'self'/)
     assert.match(healthRes.headers.get('permissions-policy') ?? '', /camera=\(\)/)
     assert.equal(healthRes.headers.get('strict-transport-security'), 'max-age=63072000; includeSubDomains')
+    assert.equal(healthRes.headers.get('cross-origin-opener-policy'), 'same-origin')
+    assert.equal(healthRes.headers.get('cross-origin-resource-policy'), 'same-origin')
+    assert.equal(healthRes.headers.get('x-permitted-cross-domain-policies'), 'none')
+    assert.equal(healthRes.headers.get('x-dns-prefetch-control'), 'off')
+    assert.match(healthRes.headers.get('content-security-policy') ?? '', /frame-src 'none'/)
+    assert.match(healthRes.headers.get('content-security-policy') ?? '', /upgrade-insecure-requests/)
     assert.equal(healthRes.headers.get('x-powered-by'), null)
 
     const healthJson = (await healthRes.json()) as Record<string, unknown>
@@ -301,7 +310,9 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
     const cookies = sessionRes.headers.getSetCookie()
     assert.equal(cookies.length, 1)
     assert.match(cookies[0], /^undoai_sid=/)
-    for (const flag of ['Secure','HttpOnly','SameSite=None','Path=/api']) assert.ok(cookies[0].split('; ').includes(flag))
+    for (const flag of ['Secure','HttpOnly','Partitioned','SameSite=None','Max-Age=1800','Path=/api']) {
+      assert.ok(cookies[0].split('; ').includes(flag), `Expected cookie flag ${flag} in ${cookies[0]}`)
+    }
 
     // 2. Allowed origin (with trailing-slash normalization) succeeds; disallowed cross-origin POST rejected with 403
     const goodCorsRes = await fetch(`${baseUrl}/api/sandbox/reset`, {
@@ -358,6 +369,71 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
     assert.doesNotMatch(JSON.stringify(r1Json), /AI_PROVIDER|ollama|unconfigured|not configured/i)
     assert.equal(r2.status, 200)
     assert.equal(r3.status, 429)
+
+    // 5. Malformed JSON returns clean JSON 400 with zero HTML stack traces
+    const malformedRes = await fetch(`${baseUrl}/api/sandbox/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid json'
+    })
+    assert.equal(malformedRes.status, 400)
+    assert.match(malformedRes.headers.get('content-type') ?? '', /application\/json/)
+    const malformedBody = (await malformedRes.json()) as { error?: string }
+    assert.equal(malformedBody.error, 'Invalid JSON payload.')
+
+    // 6. Unknown /api/* route returns clean JSON 404 (not Express HTML)
+    const unknownApiRes = await fetch(`${baseUrl}/api/does-not-exist`)
+    assert.equal(unknownApiRes.status, 404)
+    assert.match(unknownApiRes.headers.get('content-type') ?? '', /application\/json/)
+    assert.deepEqual(await unknownApiRes.json(), { error: 'Endpoint not found.' })
+
+    // 7. Fetch Metadata cross-site POST without Origin is blocked with 403
+    const crossSiteRes = await fetch(`${baseUrl}/api/sandbox/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
+      body: '{}'
+    })
+    assert.equal(crossSiteRes.status, 403)
+
+    // 8. RFC 9116 security.txt served cleanly with no session cookie
+    const secTxtRes = await fetch(`${baseUrl}/.well-known/security.txt`)
+    assert.equal(secTxtRes.status, 200)
+    assert.equal(secTxtRes.headers.get('set-cookie'), null)
+    assert.match(await secTxtRes.text(), /Contact:/)
+
+    // 9. Host allowlist rejects untrusted Host Header Injection and path guard blocks prototype keys
+    assert.equal(isTrustedHost('evil.attacker.example'), false)
+    assert.equal(isTrustedHost('undoai-x.ai.studio'), true)
+    assert.equal(isTrustedHost('localhost:3000'), true)
+    assert.equal(isTrustedHost('demo-123.asia-northeast1.run.app'), true)
+    assert.throws(() => resolveSafeWorkspacePath('/tmp/undoai-check', '__proto__/pollute.ts'), /Path traversal rejected/)
+    assert.throws(() => resolveSafeWorkspacePath('/tmp/undoai-check', 'src/constructor/x.ts'), /Path traversal rejected/)
+  })
+
+  it('enforces explicit hosted-AI consent on draft-check and synthesize-check endpoints', async () => {
+    const { app, sandbox } = createUndoAiApp({ aiRateLimitMax: 10 })
+    const localServer = await new Promise<http.Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s))
+    })
+    const addr = localServer.address() as { port: number }
+    const url = `http://127.0.0.1:${addr.port}`
+    try {
+      const draftNoConsent = await fetch(`${url}/api/gemini/draft-check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ instruction: 'Keep checkout total non-zero' })
+      })
+      assert.equal(draftNoConsent.status, 400)
+      const synthNoConsent = await fetch(`${url}/api/gemini/synthesize-check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ instruction: 'Keep checkout total non-zero' })
+      })
+      assert.equal(synthNoConsent.status, 400)
+    } finally {
+      localServer.close()
+      sandbox.dispose()
+    }
   })
 })
 
@@ -650,5 +726,116 @@ describe('Server-enforced workbench checks', () => {
       await post(cookie(a), 'simulate-mistake')
       assert.equal((await post(cookie(a), route)).status, 404)
     } finally { server.close(); sandbox.dispose() }
+  })
+})
+
+describe('Sponsor Integrations: Prune Gateway, Adaption Dataset & Graphify Interactive Mode', () => {
+  it('validates Prune/Adaption HTTPS endpoints against SSRF and surfaces gateway usage telemetry', async () => {
+    assert.equal(getPruneEndpointUrl(), 'https://api.withprune.com/v1/chat/completions')
+    assert.throws(() => assertSafeHttpsEndpoint('http://api.withprune.com/v1', 'PRUNE_BASE_URL'), /https:\/\//)
+    assert.throws(() => assertSafeHttpsEndpoint('https://127.0.0.1:8080/v1', 'ADAPTION_ENDPOINT'), /public HTTPS host/)
+    assert.throws(() => assertSafeHttpsEndpoint('https://169.254.169.254/latest', 'ADAPTION_ENDPOINT'), /public HTTPS host/)
+
+    const pruneVerdict = await reviewChangeWithDualAdapter(
+      {
+        file: 'src/cart.ts',
+        kind: 'Modified',
+        oldContent: 'return subtotal - discount;',
+        newContent: 'return 0;'
+      },
+      {
+        mode: 'prune',
+        callers: {
+          callPrune: async () => ({
+            text: JSON.stringify({
+              change: 'Replaced discount subtraction with return 0.',
+              impact: 'Orders would charge zero.',
+              recommendation: 'Restore',
+              reason: 'Zeroed total calculation regression.',
+              test: 'Verify calculateCheckoutTotal returns 750 for SAVE100.'
+            }),
+            model: 'openai/gpt-4o-mini',
+            usage: { promptTokens: 180, completionTokens: 64, totalTokens: 244 }
+          })
+        }
+      }
+    )
+
+    assert.equal(pruneVerdict.provider, 'prune')
+    assert.equal(pruneVerdict.completionStatus, 'completed')
+    assert.equal(pruneVerdict.model, 'openai/gpt-4o-mini')
+    assert.equal(pruneVerdict.usage?.totalTokens, 244)
+    assert.equal(pruneVerdict.recommendation, 'Restore')
+
+    const adaptionVerdict = await reviewChangeWithDualAdapter(
+      {
+        file: 'src/auth.ts',
+        kind: 'Proposal',
+        oldContent: 'if (!session) return false;',
+        newContent: 'if (!session) return true;'
+      },
+      {
+        mode: 'adaption',
+        callers: {
+          callAdaption: async () => ({
+            text: JSON.stringify({
+              change: 'Inverted missing-session auth check.',
+              impact: 'Unauthenticated callers pass admin check.',
+              recommendation: 'Reject',
+              reason: 'Fail-open authentication drift.',
+              test: 'Verify requireAdmin(null) returns false.'
+            }),
+            model: 'adaption-regression-v1',
+            usage: { promptTokens: 120, completionTokens: 52, totalTokens: 172 }
+          })
+        }
+      }
+    )
+
+    assert.equal(adaptionVerdict.provider, 'adaption')
+    assert.equal(adaptionVerdict.completionStatus, 'completed')
+    assert.equal(adaptionVerdict.recommendation, 'Reject')
+  })
+
+  it('keeps Adaption training and held-out evaluation splits strictly leakage-free across all 4 domains', () => {
+    const { splitAudit } = buildAdaptionDatasets()
+    assert.equal(splitAudit.leakageFree, true)
+    assert.deepEqual(splitAudit.overlappingIds, [])
+    assert.deepEqual(splitAudit.overlappingDiffs, [])
+    assert.ok(splitAudit.trainCount >= 24)
+    assert.equal(splitAudit.evalCount, 12)
+    for (const domain of ['checkout', 'authentication', 'billing', 'retry']) {
+      assert.ok((splitAudit.evalDomains[domain] ?? 0) >= 3, `Expected >=3 held-out cases for ${domain}`)
+    }
+  })
+
+  it('toggles genuine Graphify graph.json vs static-fallback and produces interactive node insights', () => {
+    const workspace = new SandboxWorkspace()
+    try {
+      const initialState = workspace.getState()
+      assert.equal(initialState.graphifyEnabled, false)
+      const staticBlast = computeBlastRadius(workspace.workspaceDir, 'src/cart.ts')
+      assert.equal(staticBlast.source, 'static-fallback')
+      assert.ok(staticBlast.nodeInsights.some((n) => n.file === 'src/checkout.ts' && n.suggestedChecks.length >= 2))
+
+      const graphifyState = workspace.setGraphifyEnabled(true)
+      assert.equal(graphifyState.graphifyEnabled, true)
+      const graphifyBlast = computeBlastRadius(workspace.workspaceDir, 'src/cart.ts')
+      assert.equal(graphifyBlast.source, 'graphify')
+      assert.deepEqual(graphifyBlast.directDependents, ['src/checkout.ts', 'src/receipt.ts'])
+      assert.deepEqual(graphifyBlast.transitiveDependents, ['src/app.ts'])
+      assert.ok(graphifyBlast.edges.length >= 3)
+
+      const revertedState = workspace.setGraphifyEnabled(false)
+      assert.equal(revertedState.graphifyEnabled, false)
+      assert.equal(computeBlastRadius(workspace.workspaceDir, 'src/cart.ts').source, 'static-fallback')
+    } finally {
+      workspace.dispose()
+    }
+
+    // Verify repo-level graphify-out/graph.json parses cleanly
+    const repoBlast = computeBlastRadius(process.cwd(), 'src/server/aiReviewer.ts')
+    assert.equal(repoBlast.source, 'graphify')
+    assert.ok(repoBlast.directDependents.includes('server.ts'))
   })
 })

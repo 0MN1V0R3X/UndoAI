@@ -144,7 +144,7 @@
       <div class="flow-examples"><span>Try an example</span><button data-example="login">Google sign-in</button><button data-example="checkout">Teal checkout button</button><button data-example="speed">Faster pages</button></div>
       <details class="privacy"><summary>Privacy &amp; AI settings</summary>
         <p>UndoAI sends your request to this server. It uses server-local AI or built-in guides by default. Avoid passwords, keys and private data. Prompt history lasts in this browser tab until cleared.</p>
-        <label><input type="checkbox" id="allowForecastHost"> Allow configured hosted AI (Featherless or Gemini) to receive my prompt, clarification and matching project excerpts for this explanation.</label>
+        <label><input type="checkbox" id="allowForecastHost"> Allow configured hosted AI (Prune gateway, Featherless, or Gemini) to receive my prompt, clarification and matching project excerpts for this explanation.</label>
       </details>
       <p id="askStatus" class="feedback" role="status"></p>
       <section id="forecast" hidden>
@@ -189,6 +189,13 @@
     <section id="view-advanced" class="view flow" hidden>
       <a href="#how-it-works">How UndoAI works ↗</a><small>ADVANCED</small><h1>Developer tools</h1>
       <div class="flow-grid"><button data-open="check">Check changes · Replay examples</button><button data-open="shadow">ShadowOS · Test pricing</button><button data-open="architecture">Benchmarks &amp; CLI</button><button data-open="guide">How to use UndoAI</button></div>
+      <div class="flow-box" id="advancedAdaptionBox">
+        <small>ADAPTION · SPECIALIZED REGRESSION EVALUATION</small>
+        <h2>Baseline vs. Specialized Reviewer</h2>
+        <p id="advancedAdaptionSummary" class="technical">Loading held-out benchmark metrics…</p>
+        <div id="advancedAdaptionMetrics" class="eval-summary-grid" style="margin:12px 0"></div>
+        <button data-open="architecture">Inspect full benchmark &amp; dataset split →</button>
+      </div>
       <div class="flow-box"><h2>Downloads</h2><a href="/UndoAI-Native.zip">Native companion</a> &nbsp; <a href="/UndoAI-Demo.html">Rollback demo</a></div>
     </section>
 
@@ -407,7 +414,7 @@
                     <span class="meta-sep">·</span>
                     <strong id="aiVerdictTitle" class="ai-verdict-heading"></strong>
                   </div>
-                  <span class="muted small-note">Click <strong>Run AI Review</strong> or <strong>Gemini Review</strong> for live model verdict</span>
+                  <span id="aiTelemetryMeta" class="muted mono small-note">Click Run AI Review or Gemini Review for live verdict</span>
                 </div>
 
                 <div class="ai-report-grid">
@@ -520,14 +527,31 @@
                 <div id="blastRadiusCard" class="blast-embedded" hidden>
                   <div class="blast-head">
                     <div class="blast-title-group">
-                      <span class="blast-title">Downstream Blast Radius</span>
+                      <span class="blast-title">What else could break? · Dependency Graph</span>
                       <span class="meta-sep">·</span>
                       <span id="blastSeverityBadge" class="blast-severity-text">LOW</span>
                     </div>
-                    <span id="blastSourceTag" class="blast-source-text">source: static-fallback</span>
+                    <div class="blast-head-controls">
+                      <span id="blastSourceTag" class="blast-source-text">source: static-fallback</span>
+                      <button type="button" id="toggleGraphifyBtn" class="ai-copy-btn">Load Graphify graph.json</button>
+                    </div>
                   </div>
                   <p id="blastSummaryText" class="muted small-note" style="margin:6px 0 10px"></p>
-                  <div id="blastFlowDiagram" class="blast-flow"></div>
+                  <div id="blastFlowDiagram" class="blast-flow" role="group" aria-label="Interactive dependency impact diagram"></div>
+                  <div id="blastNodeInspector" class="blast-node-inspector" hidden>
+                    <div class="blast-inspector-head">
+                      <div>
+                        <span id="blastNodeRole" class="ai-field-label"></span>
+                        <strong id="blastNodeTitle" class="mono blast-inspector-file"></strong>
+                      </div>
+                      <span id="blastNodeTier" class="mono small-note muted"></span>
+                    </div>
+                    <p id="blastNodeWhy" class="rich-body" style="margin:6px 0 10px"></p>
+                    <div class="blast-checks-wrap">
+                      <span class="ai-field-label">Suggested acceptance checks for this file</span>
+                      <ul id="blastNodeChecks" class="damage-list" style="margin-top:6px"></ul>
+                    </div>
+                  </div>
                   <div id="blastFilesList" class="blast-files" hidden></div>
                 </div>
               </div>
@@ -828,6 +852,34 @@
                 </tr>
               </thead>
               <tbody id="evalTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="box" id="adaptionEvalCard">
+          <div class="row between" style="margin-bottom:14px">
+            <div>
+              <p class="eyebrow">Adaption Specialization · Separated Train &amp; Held-Out Benchmark</p>
+              <h2 style="margin:4px 0 0">Deterministic Baseline vs. Adaption Regression Reviewer</h2>
+            </div>
+            <span id="adaptionStatusMeta" class="muted mono small-note">Loading…</span>
+          </div>
+          <p id="adaptionDatasetNote" class="muted small-note" style="margin:0 0 12px"></p>
+          <div id="adaptionCompareStrip" class="eval-summary-grid"></div>
+          <div class="table-wrap" style="margin-top:14px">
+            <table class="checks-table eval-table">
+              <thead>
+                <tr>
+                  <th>Reviewer</th>
+                  <th>Status</th>
+                  <th style="text-align:right">Precision</th>
+                  <th style="text-align:right">Recall</th>
+                  <th style="text-align:right">False Positives</th>
+                  <th style="text-align:right">Missed Regressions</th>
+                  <th style="text-align:right">Avg Latency</th>
+                </tr>
+              </thead>
+              <tbody id="adaptionCompareBody"></tbody>
             </table>
           </div>
         </div>

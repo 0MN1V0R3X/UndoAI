@@ -2706,6 +2706,73 @@ dialog::backdrop { background: var(--dialog-backdrop); }
   font-weight: 500;
 }
 
+.blast-head-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.blast-source-text[data-source="graphify"] {
+  color: var(--mint-hi);
+  font-weight: 600;
+}
+
+.blast-node-btn {
+  width: 100%;
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.blast-node-btn:hover {
+  border-color: var(--cyan);
+  background: var(--surface-hover);
+}
+
+.blast-node-btn.is-selected {
+  border-color: var(--mint);
+  background: var(--mint-soft-bg);
+  box-shadow: 0 0 0 1px var(--mint-soft-border);
+}
+
+.blast-node-inspector {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: var(--surface-deep);
+  border: 1px solid var(--cyan-soft-border);
+}
+
+.blast-inspector-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.blast-inspector-head > div {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.blast-inspector-file {
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.blast-checks-wrap {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
 @media (max-width: 820px) {
   .rca-grid,
   .rca-grid-2 { grid-template-columns: 1fr; }

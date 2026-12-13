@@ -1,14 +1,17 @@
 import type { NextFunction, Request, Response } from 'express'
 import path from 'node:path'
 
+const FORBIDDEN_PATH_SEGMENTS = new Set(['..', '__proto__', 'constructor', 'prototype'])
+
 /**
  * Resolves a relative file path strictly inside baseDir, blocking path traversal,
- * null bytes, and absolute escape attempts.
+ * null bytes, prototype-pollution keys, and absolute escape attempts.
  */
 export function resolveSafeWorkspacePath(baseDir: string, relativePath: string): string {
   if (
     typeof relativePath !== 'string' ||
     !relativePath.trim() ||
+    relativePath.length > 260 ||
     relativePath.includes('\0') ||
     /^[A-Za-z]:/.test(relativePath.trim())
   ) {
@@ -16,7 +19,8 @@ export function resolveSafeWorkspacePath(baseDir: string, relativePath: string):
   }
   const normalizedBase = path.resolve(baseDir)
   const cleaned = relativePath.replace(/\\/g, '/').replace(/^\/+/, '')
-  if (cleaned.startsWith('..') || cleaned.split('/').includes('..')) {
+  const segments = cleaned.split('/')
+  if (cleaned.startsWith('..') || segments.some((seg) => FORBIDDEN_PATH_SEGMENTS.has(seg))) {
     throw new Error('Path traversal rejected.')
   }
   const resolved = path.resolve(normalizedBase, cleaned)
@@ -27,11 +31,48 @@ export function resolveSafeWorkspacePath(baseDir: string, relativePath: string):
 }
 
 /**
+ * Verifies whether a Host / X-Forwarded-Host value belongs to a trusted application domain,
+ * preventing Host Header Injection in canonical/OpenGraph URL generation.
+ */
+export function isTrustedHost(rawHost: string): boolean {
+  const host = rawHost.trim().toLowerCase()
+  if (!host || !/^(?:[a-z0-9-]+\.)*[a-z0-9-]+(?::\d{1,5})?$/.test(host)) {
+    return false
+  }
+  const hostname = host.replace(/:\d+$/, '')
+  if (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === 'undoai-x.ai.studio' ||
+    hostname.endsWith('.run.app') ||
+    hostname.endsWith('.ai.studio')
+  ) {
+    return true
+  }
+
+  const configuredHosts = new Set<string>()
+  for (const raw of [process.env.PUBLIC_URL || '', ...(process.env.ALLOWED_ORIGIN || '').split(',')]) {
+    const trimmed = raw.trim()
+    if (!trimmed) continue
+    try {
+      const parsed = new URL(trimmed)
+      configuredHosts.add(parsed.host.toLowerCase())
+      configuredHosts.add(parsed.hostname.toLowerCase())
+    } catch {
+      // Ignore malformed env entries
+    }
+  }
+  return configuredHosts.has(host) || configuredHosts.has(hostname)
+}
+
+/**
  * Applies strict HTTP security headers on every response.
  * Enforces X-Frame-Options: DENY and frame-ancestors 'none' in production or when STRICT_HEADERS=true.
  */
 export function securityHeadersMiddleware(req: Request, res: Response, next: NextFunction): void {
   const isProd = process.env.NODE_ENV === 'production' || process.env.STRICT_HEADERS === 'true'
+  const forwardedProto = (req.headers['x-forwarded-proto'] || '').toString().split(',')[0].trim().toLowerCase()
+  const isHttps = isProd || req.secure || forwardedProto === 'https'
 
   const cspDirectives = [
     "default-src 'self'",
@@ -40,10 +81,14 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
     "img-src 'self' data:",
     "font-src 'self' data: https://fonts.gstatic.com",
     "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    ...(isProd ? ["frame-ancestors 'none'"] : [])
+    ...(isProd ? ["frame-ancestors 'none'"] : []),
+    ...(isHttps ? ['upgrade-insecure-requests'] : [])
   ]
 
   if (isProd) {
@@ -52,10 +97,16 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
   res.setHeader('Content-Security-Policy', cspDirectives.join('; '))
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+  res.setHeader(
+    'Permissions-Policy',
+    'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()'
+  )
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none')
+  res.setHeader('X-DNS-Prefetch-Control', 'off')
 
-  const forwardedProto = (req.headers['x-forwarded-proto'] || '').toString().split(',')[0].trim().toLowerCase()
-  if (isProd || req.secure || forwardedProto === 'https') {
+  if (isHttps) {
     res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains')
   }
 
@@ -68,11 +119,19 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
 
 /**
  * Restricts CORS to origins explicitly listed in ALLOWED_ORIGIN (comma-separated).
- * Defaults to same-origin only with zero wildcard Access-Control-Allow-Origin headers.
+ * Defaults to same-origin only with zero wildcard Access-Control-Allow-Origin headers,
+ * and blocks cross-site state-changing requests flagged by Fetch Metadata.
  */
 export function corsAllowlistMiddleware(req: Request, res: Response, next: NextFunction): void {
   const origin = req.headers.origin
+  const secFetchSite = (req.headers['sec-fetch-site'] || '').toString().trim().toLowerCase()
+  const isStateChanging = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS'
+
   if (!origin) {
+    if (isStateChanging && secFetchSite === 'cross-site') {
+      res.status(403).json({ error: 'Cross-site request blocked.' })
+      return
+    }
     next()
     return
   }
@@ -100,7 +159,7 @@ export function corsAllowlistMiddleware(req: Request, res: Response, next: NextF
       res.setHeader('Access-Control-Allow-Origin', origin)
       res.setHeader('Vary', 'Origin')
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-UndoAI-Workspace')
     }
     if (req.method === 'OPTIONS') {
       res.status(204).end()

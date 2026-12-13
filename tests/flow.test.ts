@@ -39,7 +39,33 @@ test('hosted excerpts require explicit consent and invalid output falls back', a
     const guide=await forecast({prompt:'add login',sampleMode:true})
     const local=await forecast(request,ws,{ollama:async()=>JSON.stringify(guide)})
     assert.equal(local.provider,'ollama')
+    assert.equal(local.telemetry.completionStatus,'completed')
     assert.equal(local.context.count,Object.keys(ws.listFiles()).length)
+
+    // Prune gateway also enforces explicit allowHosted consent and reports usage telemetry
+    let pruneCalls = 0
+    const pruneMock = {
+      ollama: async () => { throw Error('offline') },
+      prune: async () => {
+        pruneCalls += 1
+        return {
+          text: JSON.stringify(guide),
+          model: 'openai/gpt-4o-mini',
+          usage: { promptTokens: 90, completionTokens: 45, totalTokens: 135 }
+        }
+      }
+    }
+    const deniedPrune = await forecast(request, ws, pruneMock)
+    assert.equal(deniedPrune.provider, 'rules')
+    assert.equal(deniedPrune.telemetry.completionStatus, 'fallback')
+    assert.equal(pruneCalls, 0)
+
+    const allowedPrune = await forecast({ ...request, allowHosted: true }, ws, pruneMock)
+    assert.equal(allowedPrune.provider, 'prune')
+    assert.equal(allowedPrune.telemetry.completionStatus, 'completed')
+    assert.equal(allowedPrune.telemetry.model, 'openai/gpt-4o-mini')
+    assert.equal(allowedPrune.telemetry.usage?.totalTokens, 135)
+    assert.equal(pruneCalls, 1)
   } finally {
     ws.dispose()
     if(old===undefined) delete process.env.AI_PROVIDER
