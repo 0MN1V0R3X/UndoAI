@@ -296,8 +296,12 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
     const healthJson = (await healthRes.json()) as Record<string, unknown>
     assert.equal(healthJson.status, 'ok')
     assert.ok('mode' in healthJson)
-    assert.ok('aiProviderAvailable' in healthJson)
-    assert.equal(healthJson.nodeVersion, process.version)
+    assert.deepEqual(Object.keys(healthJson).sort(), ['mode', 'status'])
+    const sessionRes = await fetch(baseUrl + '/api/sandbox/state', { headers: {'X-Forwarded-Proto': 'https'} })
+    const cookies = sessionRes.headers.getSetCookie()
+    assert.equal(cookies.length, 1)
+    assert.match(cookies[0], /^undoai_sid=/)
+    for (const flag of ['Secure','HttpOnly','SameSite=None','Path=/api']) assert.ok(cookies[0].split('; ').includes(flag))
 
     // 2. Allowed origin (with trailing-slash normalization) succeeds; disallowed cross-origin POST rejected with 403
     const goodCorsRes = await fetch(`${baseUrl}/api/sandbox/reset`, {
@@ -350,7 +354,8 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
     const statusRes = await fetch(`${baseUrl}/api/provider-status`)
     assert.equal(statusRes.status, 200)
     const statusJson = (await statusRes.json()) as { activeLabel?: string }
-    assert.doesNotMatch(statusJson.activeLabel ?? '', /FEATHERLESS_API_KEY|GEMINI_API_KEY|AI_PROVIDER/)
+    assert.deepEqual(statusJson, { activeLabel: 'On demand' })
+    assert.doesNotMatch(JSON.stringify(r1Json), /AI_PROVIDER|ollama|unconfigured|not configured/i)
     assert.equal(r2.status, 200)
     assert.equal(r3.status, 429)
   })

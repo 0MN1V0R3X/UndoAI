@@ -23,10 +23,25 @@ async function run() {
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     page.setDefaultTimeout(8000)
+    for (const file of ['robots.txt', 'sitemap.xml']) {
+      const response = await fetch(origin + '/' + file)
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('set-cookie'), null)
+      const body = await response.text()
+      if (file === 'robots.txt') {
+        assert.match(response.headers.get('content-type'), /text\/plain/)
+        assert.ok(body.includes('Sitemap: https://undoai-x.ai.studio/sitemap.xml'))
+      } else {
+        assert.match(response.headers.get('content-type'), /xml/)
+        assert.ok(body.includes('<loc>https://undoai-x.ai.studio/</loc>'))
+      }
+    }
     for (const route of ['/', '/index.html', '/workbench.html']) {
       await page.goto(origin + route)
       await page.waitForFunction(() => document.querySelector('#scenarioSelect')?.options.length >= 5)
       await page.waitForFunction(() => document.querySelector('#statEvalScore')?.textContent.includes('/16'))
+      assert.equal(await page.locator('#statAiProvider').textContent(), 'On demand')
+      assert.equal(await page.locator('#runAiReviewBtn').getAttribute('title'), 'Request a hosted review of the selected change')
       assert.equal(await page.locator('a[download][href="/UndoAI-Native.zip"]').count(), 1)
     }
     for (const width of [320, 390, 768, 801, 1280]) {

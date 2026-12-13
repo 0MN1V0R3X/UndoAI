@@ -74,8 +74,8 @@ function injectSeoMetadata(html: string, req: Request): string {
   const origin = resolveCanonicalOrigin(req)
   if (!origin) return html
   return html
-    .replace('<link rel="canonical" href="https://undoaix.ai.studio/" />', `<link rel="canonical" href="${origin}/" />`)
-    .replace('<meta property="og:url" content="https://undoaix.ai.studio/" />', `<meta property="og:url" content="${origin}/" />`)
+    .replace('<link rel="canonical" href="https://undoai-x.ai.studio/" />', `<link rel="canonical" href="${origin}/" />`)
+    .replace('<meta property="og:url" content="https://undoai-x.ai.studio/" />', `<meta property="og:url" content="${origin}/" />`)
     .replace('<meta property="og:image" content="/undoai-logo.png" />', `<meta property="og:image" content="${origin}/undoai-logo.png" />`)
     .replace('<meta name="twitter:image" content="/undoai-logo.png" />', `<meta name="twitter:image" content="${origin}/undoai-logo.png" />`)
 }
@@ -172,21 +172,12 @@ export function createUndoAiApp(options?: {
   })
 
   app.get('/health', (_req: Request, res: Response) => {
-    const status = getAiProviderStatus()
-    res.json({
-      status: 'ok',
-      mode: SANDBOX_MODE ? 'sandbox' : 'local',
-      aiProviderAvailable: status.featherlessConfigured || status.geminiConfigured || status.ollamaConfigured,
-      nodeVersion: process.version
-    })
+    res.json({ status: 'ok', mode: SANDBOX_MODE ? 'sandbox' : 'local' })
   })
 
-  // Phase 1: Provider status (honest UI labeling without leaking keys)
+  // Older clients read this label. Keep it independent of credentials and runtime configuration.
   app.get('/api/provider-status', (_req: Request, res: Response) => {
-    res.json({
-      sandboxMode: SANDBOX_MODE,
-      ...getAiProviderStatus()
-    })
+    res.json({ activeLabel: 'On demand' })
   })
 
   // Phase 4: Latest regression eval report (reads real evals/latest-report.json)
@@ -226,9 +217,13 @@ export function createUndoAiApp(options?: {
         localFlags: Array.isArray(localFlags) ? localFlags : [],
         blastRadiusFiles: blastFiles
       }, req.body.allowHosted === true ? undefined : { mode: getAiProviderStatus().ollamaConfigured ? 'ollama' : 'off' })
-      res.json(verdict)
+      res.json({
+        ...verdict,
+        source: verdict.provider === 'rule-based' ? 'Built-in checks' : 'AI review',
+        advisory: verdict.advisory ? 'This review used built-in checks.' : undefined
+      })
     } catch (err) {
-      res.status(502).json({ error: errorMessage(err) })
+      res.status(502).json({ error: 'AI request unavailable. Try again later or use built-in checks.' })
     }
   })
 
@@ -397,7 +392,7 @@ export function createUndoAiApp(options?: {
 
       res.json({ ...data, source: `Gemini · ${model}` })
     } catch (err) {
-      res.status(502).json({ error: errorMessage(err) })
+      res.status(502).json({ error: 'AI request unavailable. Try again later or use built-in checks.' })
     }
   })
 
@@ -435,7 +430,7 @@ export function createUndoAiApp(options?: {
 
       res.json({ code: data.code, source: `Gemini · ${model}` })
     } catch (err) {
-      res.status(502).json({ error: errorMessage(err) })
+      res.status(502).json({ error: 'AI request unavailable. Try again later or use built-in checks.' })
     }
   })
 
@@ -494,7 +489,7 @@ export function createUndoAiApp(options?: {
         source: `Gemini · ${model}`
       })
     } catch (err) {
-      res.status(502).json({ error: errorMessage(err) })
+      res.status(502).json({ error: 'AI request unavailable. Try again later or use built-in checks.' })
     }
   })
 

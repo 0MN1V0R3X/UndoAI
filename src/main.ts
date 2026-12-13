@@ -1417,15 +1417,6 @@ interface SandboxApiState {
   snapshots: TimelineEntry[]
 }
 
-interface ProviderStatusPayload {
-  sandboxMode: boolean
-  mode: string
-  ollamaConfigured?: boolean
-  featherlessConfigured?: boolean
-  geminiConfigured?: boolean
-  activeLabel: string
-}
-
 interface EvalCaseRow {
   id: string
   file: string
@@ -1503,21 +1494,6 @@ async function loadSandboxState(): Promise<void> {
     applySandboxState(state, state.snapshots.at(-1)?.id, 0)
   } catch {
     $('statWorkspace').textContent = 'Local preview fallback'
-  }
-}
-
-async function loadProviderStatus(): Promise<void> {
-  const geminiBtn = document.getElementById('runAiReviewBtn') as HTMLButtonElement | null
-  try {
-    const status = await apiJson<ProviderStatusPayload>('/api/provider-status')
-    $('statAiProvider').textContent = status.activeLabel
-    if (geminiBtn) {
-      geminiBtn.title = status.geminiConfigured
-        ? 'Run server-side Gemini structured review'
-        : 'Server Gemini key not configured (use Run AI Review for local, hosted, or rule-based review)'
-    }
-  } catch {
-    $('statAiProvider').textContent = 'Rule-based fallback'
   }
 }
 
@@ -2231,5 +2207,4 @@ initFlow(showTab, state => applySandboxState(state as SandboxApiState))
 showTab('understand')
 loadRealWorldScenarios().catch(console.error)
 loadSandboxState().catch(console.error)
-loadProviderStatus().catch(console.error)
 loadEvalReport().catch(console.error)

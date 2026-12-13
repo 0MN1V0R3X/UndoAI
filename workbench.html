@@ -8,13 +8,13 @@
   <meta property="og:title" content="UndoAI — Safe Recovery &amp; Verification for AI Coding Agents" />
   <meta property="og:description" content="Inspect real node:sqlite snapshots, trace downstream blast radius, review risky agent edits, and selectively restore broken files without losing good work." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://undoaix.ai.studio/" />
+  <meta property="og:url" content="https://undoai-x.ai.studio/" />
   <meta property="og:image" content="/undoai-logo.png" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:alt" content="UndoAI — Time-travel debugging and safety workbench for AI coding agents" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="/undoai-logo.png" />
-  <link rel="canonical" href="https://undoaix.ai.studio/" />
+  <link rel="canonical" href="https://undoai-x.ai.studio/" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -227,8 +227,8 @@
             <strong id="statWorkspace" class="status-value mono">node:sqlite · Loading…</strong>
           </div>
           <div class="status-cell">
-            <span class="status-label">AI Reviewer Adapter</span>
-            <strong id="statAiProvider" class="status-value">Checking providers…</strong>
+            <span class="status-label">Code review</span>
+            <strong id="statAiProvider" class="status-value">On demand</strong>
           </div>
           <div class="status-cell">
             <span class="status-label">Selected Blast Radius</span>
@@ -308,7 +308,7 @@
               <div class="row">
                 <label><input type="checkbox" id="allowReviewHost"> Allow hosted AI to receive this snapshot</label>
                 <button class="ai-btn" id="runDualReviewBtn" type="button">Run AI Review</button>
-                <button id="runAiReviewBtn" type="button">Gemini Review</button>
+                <button id="runAiReviewBtn" title="Request a hosted review of the selected change" type="button">Gemini Review</button>
               </div>
             </div>
 
@@ -889,7 +889,7 @@ npm run web</pre>
             <p class="muted">Before clicking Restore or Approve, check two safeguards built into every snapshot:</p>
             <ul class="title-list">
               <li><strong>Blast Radius Analysis:</strong> Shows a 3-tier flow from <em>Edited file</em> → <em>Direct dependents</em> → <em>Transitive dependents</em>. Uses <code>graphify-out/graph.json</code> if present in the repo, or falls back transparently to static import scanning (<code>static-fallback</code>).</li>
-              <li><strong>Dual AI Review:</strong> Clicking <strong>Run AI Review</strong> tries local Ollama (<code>granite4.2:8b</code>), falls back to a hosted OpenAI-compatible provider if configured on the server, and degrades cleanly to deterministic regression rules with strict JSON validation and one-retry recovery.</li>
+              <li><strong>Dual AI Review:</strong> Choose <strong>Run AI Review</strong> to analyze the selected change. Hosted review requires your consent. If AI is unavailable, built-in checks explain common risks.</li>
               <li><strong>Conflict Protection:</strong> Toggle <em>Simulate external disk conflict</em> and click <strong>Restore file</strong> to verify UndoAI blocks unsafe overwrites with HTTP <code>409 Conflict</code>.</li>
             </ul>
           </li>

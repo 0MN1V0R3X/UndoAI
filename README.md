@@ -8,7 +8,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5%2F7_Vite-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Docker](https://img.shields.io/badge/Docker-node:24--alpine-2496ED?style=for-the-badge&logo=docker&logoColor=white)](Dockerfile)
 
-> [Open UndoAI](https://undoaix.ai.studio/) | [Walkthrough](UndoAI-Walkthrough.mp4) | [Devfolio](https://devfolio.co/projects/undoai-1774)
+> [Open UndoAI](https://undoai-x.ai.studio/) | [Walkthrough](UndoAI-Walkthrough.mp4) | [Devfolio](https://devfolio.co/projects/undoai-1774)
 >
 > **Companion CLI & Desktop Hub**: The local git-worktree, QuickJS WASM, and Chrome/Edge Desktop Hub companion (`bin/undoai.cjs`, `undoai.cjs`) lives in [0MN1V0R3X/UndoAI](https://github.com/0MN1V0R3X/UndoAI). This repository is the standalone **Web Workbench & Cloud / AI Studio App Bundle** kept in sync with `UndoAI`.
 
@@ -205,7 +205,7 @@ npm run eval                     # 16 regression cases plus 16 offline prompt an
 ### 3. Deploy via Docker (Render / Railway)
 - **Runtime:** `Docker` (`node:24-alpine` via [`Dockerfile`](Dockerfile))
 - **Health Check Path:** `/health`
-- **Environment Variables:** `NODE_ENV=production`, `SANDBOX_MODE=true`, `AI_PROVIDER=auto` (or `off`), `PUBLIC_URL=https://undoaix.ai.studio`, `ALLOWED_ORIGIN=https://undoaix.ai.studio`, plus optional server-only `FEATHERLESS_API_KEY` / `GEMINI_API_KEY`.
+- **Environment Variables:** `NODE_ENV=production`, `SANDBOX_MODE=true`, `AI_PROVIDER=auto` (or `off`), `PUBLIC_URL=https://undoai-x.ai.studio`, `ALLOWED_ORIGIN=https://undoai-x.ai.studio`, plus optional server-only `FEATHERLESS_API_KEY` / `GEMINI_API_KEY`.
 ```bash
 docker build -t undoai-workbench .
 docker run -p 3000:3000 -e NODE_ENV=production -e SANDBOX_MODE=true undoai-workbench
