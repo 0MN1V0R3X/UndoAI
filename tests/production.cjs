@@ -29,6 +29,26 @@ async function run() {
       await page.waitForFunction(() => document.querySelector('#statEvalScore')?.textContent.includes('/16'))
       assert.equal(await page.locator('a[download][href="/UndoAI-Native.zip"]').count(), 1)
     }
+    for (const width of [320, 390, 768, 801, 1280]) {
+      await page.setViewportSize({width,height:800})
+      for (const theme of ['light','matrix']) {
+        const button = page.locator('[data-theme-value="' + theme + '"]')
+        await button.click()
+        assert.equal(await button.getAttribute('aria-pressed'), 'true')
+        assert.equal(await page.locator('html').getAttribute('data-theme'), theme)
+        assert.ok(await page.evaluate(() => {
+          const brand = document.querySelector('.brand').getBoundingClientRect()
+          const toggle = document.querySelector('.theme-switcher').getBoundingClientRect()
+          const tabs = document.querySelector('.tabs')
+          return brand.right <= toggle.left && toggle.right <= innerWidth &&
+            tabs.scrollWidth <= tabs.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth
+        }), 'Header overflow at ' + width)
+        if (width === 390) {
+          await page.reload()
+          await page.waitForSelector('[data-theme-value="' + theme + '"][aria-pressed="true"]')
+        }
+      }
+    }
     await page.locator('#idea').fill('Add Google login')
     await page.locator('#explain').click()
     await page.locator('#forecast').waitFor()

@@ -51,11 +51,25 @@
 .flow #forecast,.flow #evidence { scroll-margin-top:145px; margin-top:46px; }
 .flow #past button { display:block; text-align:left; margin-bottom:10px; width:100%; }
 .flow :focus-visible { outline:2px solid var(--mint); outline-offset:3px; }
+@media(max-width:1040px){
+  .topbar #topSimulateBtn { display:none; }
+}
 @media(max-width:800px){
-  .topbar-inner { gap:4px; flex-direction:column; height:auto; padding:10px 12px 0; }
+  .topbar .topbar-inner {
+    display:grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap:4px;
+    height:auto;
+    padding:8px 12px 0;
+  }
+  .topbar .brand { justify-self:start; font-size:21px; gap:5px; }
+  .topbar .brand-mark { width:26px; height:30px; }
+  .topbar .topbar-actions { grid-area:1 / 2; }
+  .topbar .theme-opt { min-height:44px; padding:6px 8px; }
+  .topbar .tabs { grid-column:1 / -1; }
   .topbar .tabs { width:100%; justify-content:space-around; gap:5px; height:45px; }
   .topbar .tab { padding:0 3px; font-size:13px; }
-  .topbar .topbar-actions { display:none; }
+
   .stage { padding:14px; }
   .flow { margin:10px auto; }
   .flow-intro { margin:24px auto; }
@@ -66,4 +80,9 @@
   .flow .flow-row > * { flex:1 1 auto; }
   .flow-examples span { width:100%; text-align:center; }
   .flow #idea { font-size:18px; }
+}
+@media(max-width:380px){
+  .topbar .theme-opt svg { display:none; }
+  .topbar .theme-opt { padding-inline:5px; }
+  .topbar .tab { font-size:12px; }
 }
