@@ -124,7 +124,7 @@ The checked-in benchmark used offline rules on 10 regressions and 6 controls. Th
 ## 📁 Project Directory Structure
 
 ```text
-ShadowOS/
+UndoAI/
 ├── server.ts                    # Express + Vite/production server (0.0.0.0:${PORT}, /health, /api/*)
 ├── workbench.html                   # 5-tab Web Workbench entry point
 ├── metadata.json                # App bundle capability manifest

@@ -625,6 +625,10 @@ describe('Server-enforced workbench checks', () => {
       assert.match(a.headers.get('set-cookie')!, /HttpOnly/)
       const first = await a.json(), second = await b.json()
       assert.notEqual(first.workspaceId, second.workspaceId)
+      const staleTab = await fetch(url + 'reset', {
+        method: 'POST', headers: { cookie: cookie(b), 'X-UndoAI-Workspace': first.workspaceId }
+      })
+      assert.equal(staleTab.status, 409)
       const change = await (await post(cookie(a), 'simulate-mistake')).json()
       const route = 'proposals/' + change.createdIds.at(-1) + '/approve'
       for (const body of [{ gatePassed: true }, {}]) {

@@ -14,9 +14,8 @@ export default defineConfig(() => {
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
-        closeBundle(error?: Error): void {
-          if (error) return
-          const distDir = path.resolve(rootDir, 'dist')
+        writeBundle(options): void {
+          const distDir = path.resolve(rootDir, options.dir ?? 'dist')
           fs.copyFileSync(path.join(rootDir, 'UndoAI-Native.zip'), path.join(distDir, 'UndoAI-Native.zip'))
           fs.copyFileSync(path.join(distDir, 'workbench.html'), path.join(distDir, 'index.html'))
           const srcAssets = path.resolve(rootDir, 'src/assets')

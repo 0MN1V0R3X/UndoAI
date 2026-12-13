@@ -796,7 +796,7 @@ export class SandboxWorkspace {
     }
     if (action === 'approve') {
       if (!engine || !verifyProposal(engine, row.file, row.new_content)) {
-        throw Object.assign(new Error('IntentGuard blocked this proposal. The stored change failed its server check. Reject it and restore the modified snapshot.'), { statusCode: 409 })
+        throw Object.assign(new Error('IntentGuard blocked this proposal. The stored change failed its server check. Propose a baseline fix or restore the modified snapshot.'), { statusCode: 409 })
       }
       const currentDisk = this.readWorkspaceFile(row.file)
       if (currentDisk !== row.old_content) {

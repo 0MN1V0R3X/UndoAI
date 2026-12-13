@@ -23,6 +23,11 @@ export function createSessions() {
     sweep()
     const token = req.headers.cookie?.match(/(?:^|;\s*)undoai_sid=([a-f0-9-]{36})(?:;|$)/)?.[1]
     let session = token && sessions.get(token)
+    const expected = req.get('X-UndoAI-Workspace')
+    if (expected && (!session || session.workspace.workspaceId !== expected)) {
+      res.status(409).json({ error: 'Workspace changed. Reload the workbench before continuing.' })
+      return
+    }
     if (!session) {
       if (req.path.includes('/proposals/') || req.path.includes('/restore/')) {
         res.status(409).json({ error: 'Session expired. Reload the workbench.' })

@@ -1452,9 +1452,12 @@ interface EvalReportPayload {
   cases?: EvalCaseRow[]
 }
 
+let currentWorkspaceId = ''
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json',
+      ...(currentWorkspaceId && url.startsWith('/api/sandbox/') && init?.method === 'POST'
+        ? { 'X-UndoAI-Workspace': currentWorkspaceId } : {}) },
     ...init
   })
   const data = (await res.json().catch(() => ({}))) as T & { error?: string }
@@ -1465,6 +1468,7 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 function applySandboxState(state: SandboxApiState, preferredEntryId?: number, direction: -1 | 0 | 1 = 0): void {
+  currentWorkspaceId = state.workspaceId
   if (state.files) {
     sandboxFiles = { ...state.files }
   }

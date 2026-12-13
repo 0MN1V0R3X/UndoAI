@@ -55,7 +55,7 @@ async function run() {
     assert.equal(Buffer.from(await zip.arrayBuffer()).readUInt32LE(0), 0x04034b50)
     assert.equal((await fetch(origin + '/missing.js')).status, 404)
     assert.deepEqual(errors, [])
-    console.log('PASS workbench routes, scenario, benchmark, rollback UI, native ZIP and missing assets')
+    console.log('PASS workbench routes, blocked change, verified repair, benchmark, rollback UI, native ZIP and missing assets')
   } finally {
     await browser?.close()
     server.kill()
