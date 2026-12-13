@@ -70,10 +70,29 @@ function pair(box:HTMLElement, parts:[string,string]) {
   add(box,'p',parts[0],'plain')
   add(box,'p','Technical · ' + parts[1],'technical')
 }
+function formatProviderName(name: string): string {
+  if (name === 'rules') return 'Built-in guide'
+  if (name === 'prune') return 'Prune gateway'
+  if (name === 'featherless') return 'Featherless'
+  if (name === 'ollama') return 'Ollama local'
+  if (name === 'gemini') return 'Gemini'
+  return name
+}
+
 function showForecast(f:Forecast) {
   const root = el('forecastBody')
   root.replaceChildren()
-  add(root,'small','02   UNDERSTAND  /  ' + (f.provider === 'rules' ? 'Built-in guide' : f.provider))
+  const telemetry = f.telemetry
+  const metaParts = [formatProviderName(f.provider)]
+  if (telemetry?.model) metaParts.push(telemetry.model)
+  if (telemetry) {
+    metaParts.push(`${telemetry.latencyMs} ms`)
+    metaParts.push(telemetry.completionStatus === 'completed' ? 'completed' : 'offline fallback')
+    if (telemetry.usage?.totalTokens) {
+      metaParts.push(`${telemetry.usage.totalTokens} tokens`)
+    }
+  }
+  add(root,'small','02   UNDERSTAND  /  ' + metaParts.join(' · '))
   add(root,'h2','What your request means')
   if (f.topic === 'general' && f.provider === 'rules') {
     add(root,'p','This is general guidance. A model or a more specific example is needed for a tailored interpretation.','notice')
@@ -87,11 +106,16 @@ function showForecast(f:Forecast) {
   pair(panel(grid,'What could go wrong'),f.risk)
   if (f.context.label) {
     const box = panel(root,'Evidence from your project')
-    add(box,'p',f.context.label + ' · ' + f.context.count + ' available files inspected. Keyword matches suggest where to look. They do not predict exact edits.')
+    const hasGraphify = f.context.evidence.some((m) => m.source === 'graphify')
+    const evidenceBadge = hasGraphify
+      ? 'Dependency source: Graphify (graphify-out/graph.json)'
+      : 'Dependency source: Static import scan (static-fallback)'
+    add(box,'p',f.context.label + ' · ' + f.context.count + ' available files inspected. ' + evidenceBadge + '. Keyword matches suggest where to look; they do not predict exact edits.')
     if (!f.context.evidence.length) add(box,'p','No matching files in the imported sample.')
     for (const match of f.context.evidence) {
-      add(box,'strong',match.file)
-      add(box,'p',match.dependents.length ? 'Files that depend on it · ' + match.dependents.join(', ') : 'No dependent files found in this sample.')
+      const srcLabel = match.source === 'graphify' ? 'Graphify graph' : 'static-fallback'
+      add(box,'strong',`${match.file} (${srcLabel})`)
+      add(box,'p',match.dependents.length ? 'What else could break · ' + match.dependents.join(', ') : 'No dependent files found in this sample.')
     }
   } else add(root,'p','Forecast only · No repository inspected. Connect a project to see file matches.','technical')
   const list = add(panel(root,'How to know it works'),'ol')

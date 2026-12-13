@@ -5,6 +5,7 @@ import {
   INITIAL_TIMELINE,
   BUGGY_PRICING_CODE,
   FIXED_PRICING_CODE,
+  type BlastNodeInsight,
   type BlastRadiusSummary,
   type CandidatePreset,
   type PromptRootCauseSummary,
@@ -404,12 +405,34 @@ function renderAiReviewResult(r: {
   test: string
   source: string
   advisory?: string
+  latencyMs?: number
+  completionStatus?: 'completed' | 'fallback'
+  usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number }
 }): void {
   $('aiReviewCard').hidden = false
   const verdictEl = $('aiVerdictTitle')
   verdictEl.textContent = `Recommendation: ${r.recommendation}`
   verdictEl.setAttribute('data-verdict', r.recommendation.toLowerCase())
   $('aiSourceTag').textContent = r.source
+
+  const telemetryEl = $('aiTelemetryMeta')
+  if (typeof r.latencyMs === 'number' || r.completionStatus || r.usage) {
+    const parts: string[] = []
+    if (r.completionStatus) {
+      parts.push(r.completionStatus === 'completed' ? 'status: completed' : 'status: fallback')
+    }
+    if (typeof r.latencyMs === 'number') {
+      parts.push(`${r.latencyMs} ms`)
+    }
+    if (r.usage?.totalTokens) {
+      parts.push(`${r.usage.totalTokens} tokens`)
+    } else if (r.usage?.promptTokens || r.usage?.completionTokens) {
+      parts.push(`in ${r.usage.promptTokens ?? 0} / out ${r.usage.completionTokens ?? 0} tok`)
+    }
+    telemetryEl.textContent = parts.join(' · ')
+  } else {
+    telemetryEl.textContent = 'Click Run AI Review or Gemini Review for live verdict'
+  }
 
   renderRichText($('aiChangeText'), r.change)
   renderRichText($('aiImpactText'), r.impact)
@@ -1130,14 +1153,66 @@ function renderTimeline(transitionDirection: -1 | 0 | 1 = 0): void {
   lastSelectedTimelineIndex = idx
 }
 
+let selectedBlastNodeFile = ''
+let currentGraphifyEnabled = false
+
+function fallbackNodeInsight(
+  blast: BlastRadiusSummary,
+  file: string,
+  tier: 'origin' | 'direct' | 'transitive'
+): BlastNodeInsight {
+  const found = blast.nodeInsights?.find((n) => n.file === file)
+  if (found) return found
+  return {
+    file,
+    tier,
+    role: tier === 'origin' ? 'Edited Module' : tier === 'direct' ? 'Direct Dependent' : 'Transitive Dependent',
+    whyItMatters:
+      tier === 'origin'
+        ? `Target file modified in this snapshot (${blast.source}).`
+        : tier === 'direct'
+          ? `Directly imports \`${blast.targetFile}\` and can break if exported contracts change.`
+          : `Transitively impacted by \`${blast.targetFile}\` via intermediate imports.`,
+    suggestedChecks: [
+      `Verify baseline assertions covering \`${file}\` still pass.`,
+      `Check end-to-end flow linking \`${blast.targetFile}\` to \`${file}\`.`
+    ]
+  }
+}
+
+function renderBlastNodeInspector(blast: BlastRadiusSummary, file: string, tier: 'origin' | 'direct' | 'transitive'): void {
+  const inspector = $('blastNodeInspector')
+  const insight = fallbackNodeInsight(blast, file, tier)
+  inspector.hidden = false
+  $('blastNodeRole').textContent = insight.role.toUpperCase()
+  $('blastNodeTitle').textContent = insight.file
+  const tierLabel =
+    tier === 'origin'
+      ? 'Edited file'
+      : tier === 'direct'
+        ? 'Direct dependent (1 hop)'
+        : 'Transitive dependent (2+ hops)'
+  $('blastNodeTier').textContent = `${tierLabel} · ${blast.source}`
+  renderRichText($('blastNodeWhy'), insight.whyItMatters)
+  $('blastNodeChecks').replaceChildren(
+    ...insight.suggestedChecks.map((chk) => {
+      const li = document.createElement('li')
+      renderRichText(li, chk)
+      return li
+    })
+  )
+}
+
 function createBlastTier(
+  blast: BlastRadiusSummary,
   label: string,
   files: string[],
+  tier: 'origin' | 'direct' | 'transitive',
   tierClass: string,
   nodeClass: string
 ): HTMLDivElement {
-  const tier = document.createElement('div')
-  tier.className = `blast-tier ${tierClass}`.trim()
+  const tierEl = document.createElement('div')
+  tierEl.className = `blast-tier ${tierClass}`.trim()
 
   const heading = document.createElement('span')
   heading.className = 'blast-tier-label'
@@ -1153,22 +1228,41 @@ function createBlastTier(
     items.appendChild(empty)
   } else {
     files.forEach((f) => {
-      const node = document.createElement('span')
-      node.className = `blast-node ${nodeClass}`.trim()
+      const node = document.createElement('button')
+      node.type = 'button'
+      node.className = `blast-node blast-node-btn ${nodeClass}`.trim()
+      node.dataset.blastFile = f
+      const isSelected = selectedBlastNodeFile === f
+      node.classList.toggle('is-selected', isSelected)
+      node.setAttribute('aria-pressed', String(isSelected))
       node.textContent = f
+      node.title = `Inspect why ${f} matters and suggested checks`
+      node.onclick = () => {
+        selectedBlastNodeFile = f
+        $('blastFlowDiagram')
+          .querySelectorAll<HTMLButtonElement>('button.blast-node-btn')
+          .forEach((btn) => {
+            const active = btn.dataset.blastFile === f
+            btn.classList.toggle('is-selected', active)
+            btn.setAttribute('aria-pressed', String(active))
+          })
+        renderBlastNodeInspector(blast, f, tier)
+      }
       items.appendChild(node)
     })
   }
 
-  tier.append(heading, items)
-  return tier
+  tierEl.append(heading, items)
+  return tierEl
 }
 
 function renderBlastRadius(blast?: BlastRadiusSummary): void {
   const card = $('blastRadiusCard')
   const statBlast = $('statBlastSummary')
+  const inspector = $('blastNodeInspector')
   if (!blast) {
     card.hidden = true
+    inspector.hidden = true
     statBlast.textContent = 'No dependency graph'
     return
   }
@@ -1182,9 +1276,20 @@ function renderBlastRadius(blast?: BlastRadiusSummary): void {
 
   const sourceTag = $('blastSourceTag')
   sourceTag.textContent =
-    blast.source === 'graphify' ? 'source: graphify (graph.json)' : 'source: static-fallback'
+    blast.source === 'graphify' ? 'Graphify · graphify-out/graph.json' : 'Static import scanner · static-fallback'
+  sourceTag.setAttribute('data-source', blast.source)
 
-  renderRichText($('blastSummaryText'), blast.summary)
+  const toggleBtn = $<HTMLButtonElement>('toggleGraphifyBtn')
+  toggleBtn.textContent =
+    blast.source === 'graphify' ? 'Switch to Static Fallback' : 'Load Graphify graph.json'
+  currentGraphifyEnabled = blast.source === 'graphify'
+
+  renderRichText($('blastSummaryText'), `${blast.summary} Click any file below to see why it matters and what checks to run.`)
+
+  const allNodes = [blast.targetFile, ...blast.directDependents, ...blast.transitiveDependents]
+  if (!allNodes.includes(selectedBlastNodeFile)) {
+    selectedBlastNodeFile = blast.directDependents[0] ?? blast.targetFile
+  }
 
   const flow = $('blastFlowDiagram')
   const arrow1 = document.createElement('div')
@@ -1199,16 +1304,26 @@ function renderBlastRadius(blast?: BlastRadiusSummary): void {
 
   flow.replaceChildren(
     createBlastTier(
+      blast,
       'Edited file',
       [blast.targetFile],
+      'origin',
       blast.severity === 'high' ? 'blast-tier-origin is-high' : 'blast-tier-origin',
       'blast-node-origin'
     ),
     arrow1,
-    createBlastTier('Direct dependents', blast.directDependents, 'blast-tier-direct', 'blast-node-direct'),
+    createBlastTier(blast, 'Direct dependents', blast.directDependents, 'direct', 'blast-tier-direct', 'blast-node-direct'),
     arrow2,
-    createBlastTier('Transitive dependents', blast.transitiveDependents, '', '')
+    createBlastTier(blast, 'Transitive dependents', blast.transitiveDependents, 'transitive', '', '')
   )
+
+  const selectedTier: 'origin' | 'direct' | 'transitive' =
+    selectedBlastNodeFile === blast.targetFile
+      ? 'origin'
+      : blast.directDependents.includes(selectedBlastNodeFile)
+        ? 'direct'
+        : 'transitive'
+  renderBlastNodeInspector(blast, selectedBlastNodeFile, selectedTier)
 }
 
 function renderRootCause(rootCause?: PromptRootCauseSummary, fallbackBetterPrompt?: string): void {
@@ -1420,6 +1535,7 @@ interface SandboxApiState {
   workspaceId: string
   projectLabel?: string
   dbEngine: string
+  graphifyEnabled?: boolean
   files?: Record<string, string>
   snapshots: TimelineEntry[]
 }
@@ -1436,22 +1552,54 @@ interface EvalCaseRow {
   outcome?: string
 }
 
+interface EvalSummaryStats {
+  totalCases: number
+  truePositives: number
+  falsePositives: number
+  trueNegatives: number
+  falseNegatives: number
+  missedRegressions?: number
+  precisionPct: number
+  recallPct: number
+  accuracyPct?: number
+  jsonValidityPct: number
+  avgLatencyMs: number
+}
+
+interface AdaptionSpecializationPayload {
+  status: string
+  trainFile: string
+  evalFile: string
+  dataset: {
+    trainCount: number
+    trainRegressions: number
+    trainControls: number
+    evalCount: number
+    evalRegressions: number
+    evalControls: number
+    leakageFree: boolean
+  }
+  baseline: {
+    label: string
+    summary: EvalSummaryStats
+  }
+  adaption: {
+    label: string
+    configured: boolean
+    jobId: string | null
+    model: string | null
+    note: string
+    summary: EvalSummaryStats | null
+  }
+}
+
 interface EvalReportPayload {
   forecast?: { total:number; passed:number }
   generatedAt: string
   providerMode?: string
   aiProviderMode?: string
-  summary: {
-    totalCases: number
-    truePositives: number
-    falsePositives: number
-    trueNegatives: number
-    falseNegatives: number
-    precisionPct: number
-    recallPct: number
-    jsonValidityPct: number
-    avgLatencyMs: number
-  }
+  summary: EvalSummaryStats
+  adaptionSpecialization?: AdaptionSpecializationPayload
   results?: EvalCaseRow[]
   cases?: EvalCaseRow[]
 }
@@ -1594,9 +1742,114 @@ async function loadEvalReport(): Promise<void> {
         return tr
       })
     )
+
+    renderAdaptionSpecialization(report.adaptionSpecialization)
   } catch {
     $('statEvalScore').textContent = 'Run npm run eval'
     $('evalGeneratedMeta').textContent = 'No eval report found yet'
+  }
+}
+
+function renderAdaptionSpecialization(spec?: AdaptionSpecializationPayload): void {
+  const advSummary = document.getElementById('advancedAdaptionSummary')
+  const advMetrics = document.getElementById('advancedAdaptionMetrics')
+  const statusMeta = document.getElementById('adaptionStatusMeta')
+  const datasetNote = document.getElementById('adaptionDatasetNote')
+  const compareStrip = document.getElementById('adaptionCompareStrip')
+  const compareBody = document.getElementById('adaptionCompareBody')
+
+  if (!spec) {
+    if (advSummary) advSummary.textContent = 'Run npm run eval to generate separated train and held-out benchmark metrics.'
+    if (statusMeta) statusMeta.textContent = 'Not generated'
+    return
+  }
+
+  const base = spec.baseline.summary
+  const adap = spec.adaption.summary
+  const ds = spec.dataset
+  const statusLabel =
+    spec.status === 'measured'
+      ? `Measured${spec.adaption.jobId ? ` · Job ${spec.adaption.jobId}` : ''}`
+      : 'Baseline preserved · awaiting Adaption endpoint'
+
+  if (statusMeta) statusMeta.textContent = statusLabel
+  if (datasetNote) {
+    datasetNote.textContent =
+      `Separated dataset: ${ds.trainCount} train (${ds.trainRegressions} regressions, ${ds.trainControls} controls in ${spec.trainFile}) vs ${ds.evalCount} disjoint held-out eval (${ds.evalRegressions} regressions, ${ds.evalControls} controls in ${spec.evalFile}) · leakage-free: ${ds.leakageFree ? 'verified' : 'failed'}. ${spec.adaption.note}`
+  }
+
+  const makeStatCells = (items: Array<{ label: string; value: string; ok?: boolean }>) =>
+    items.map((item) => {
+      const cell = document.createElement('div')
+      cell.className = 'eval-stat-cell'
+      const lbl = document.createElement('span')
+      lbl.className = 'eval-stat-label'
+      lbl.textContent = item.label
+      const val = document.createElement('strong')
+      val.className = item.ok ? 'eval-stat-val ok' : 'eval-stat-val'
+      val.textContent = item.value
+      cell.append(lbl, val)
+      return cell
+    })
+
+  const activeMetrics = adap ?? base
+  const activeTag = adap ? 'Adaption (measured)' : 'Deterministic baseline'
+  const summaryStats = [
+    { label: 'Held-Out Precision', value: `${activeMetrics.precisionPct}%`, ok: activeMetrics.precisionPct >= 95 },
+    { label: 'Held-Out Recall', value: `${activeMetrics.recallPct}%`, ok: activeMetrics.recallPct >= 90 },
+    { label: 'False Positives', value: String(activeMetrics.falsePositives), ok: activeMetrics.falsePositives === 0 },
+    { label: 'Missed Regressions', value: String(activeMetrics.falseNegatives), ok: activeMetrics.falseNegatives === 0 },
+    { label: 'Train / Held-Out Split', value: `${ds.trainCount} / ${ds.evalCount}`, ok: ds.leakageFree }
+  ]
+
+  if (advSummary) {
+    advSummary.textContent = `${activeTag} on ${ds.evalCount} held-out cases (checkout, auth, billing, retry). ${spec.adaption.note}`
+  }
+  if (advMetrics) {
+    advMetrics.replaceChildren(...makeStatCells(summaryStats.slice(0, 4)))
+  }
+  if (compareStrip) {
+    compareStrip.replaceChildren(...makeStatCells(summaryStats))
+  }
+
+  if (compareBody) {
+    const buildRow = (
+      reviewer: string,
+      status: string,
+      s: EvalSummaryStats | null
+    ): HTMLTableRowElement => {
+      const tr = document.createElement('tr')
+      const cells = s
+        ? [
+            reviewer,
+            status,
+            `${s.precisionPct}%`,
+            `${s.recallPct}%`,
+            String(s.falsePositives),
+            String(s.falseNegatives),
+            `${s.avgLatencyMs} ms`
+          ]
+        : [reviewer, status, '—', '—', '—', '—', '—']
+      cells.forEach((text, idx) => {
+        const td = document.createElement('td')
+        td.textContent = text
+        if (idx >= 2) {
+          td.className = 'mono'
+          td.style.textAlign = 'right'
+        }
+        tr.appendChild(td)
+      })
+      return tr
+    }
+
+    compareBody.replaceChildren(
+      buildRow(spec.baseline.label, 'Measured (active)', base),
+      buildRow(
+        spec.adaption.label + (spec.adaption.jobId ? ` (${spec.adaption.jobId})` : ''),
+        adap ? 'Measured (live)' : 'Unconfigured · baseline preserved',
+        adap
+      )
+    )
   }
 }
 
@@ -1818,6 +2071,9 @@ function wireEvents(): void {
         test: string
         source: string
         advisory?: string
+        latencyMs?: number
+        completionStatus?: 'completed' | 'fallback'
+        usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number }
         rootCause?: PromptRootCauseSummary
       }>('/api/review', {
         method: 'POST',
@@ -1840,6 +2096,28 @@ function wireEvents(): void {
     } finally {
       btn.disabled = false
       btn.textContent = 'Run AI Review'
+    }
+  }
+
+  $('toggleGraphifyBtn').onclick = async () => {
+    const btn = $<HTMLButtonElement>('toggleGraphifyBtn')
+    btn.disabled = true
+    try {
+      const nextEnabled = !currentGraphifyEnabled
+      const res = await apiJson<{ graphifyEnabled: boolean; state: SandboxApiState }>('/api/sandbox/graphify-mode', {
+        method: 'POST',
+        body: JSON.stringify({ enabled: nextEnabled })
+      })
+      applySandboxState(res.state, selectedEntryId, 0)
+      $('timelineActionMsg').textContent = res.graphifyEnabled
+        ? 'Loaded genuine Graphify graph (graphify-out/graph.json) for this sandbox workspace.'
+        : 'Switched dependency analysis back to static import scanner (static-fallback).'
+      $('timelineActionMsg').className = 'msg'
+    } catch (err) {
+      $('timelineActionMsg').textContent = err instanceof Error ? err.message : 'Could not switch dependency source.'
+      $('timelineActionMsg').className = 'msg err'
+    } finally {
+      btn.disabled = false
     }
   }
 

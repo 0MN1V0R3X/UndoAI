@@ -217,9 +217,19 @@ export function createUndoAiApp(options?: {
         localFlags: Array.isArray(localFlags) ? localFlags : [],
         blastRadiusFiles: blastFiles
       }, req.body.allowHosted === true ? undefined : { mode: getAiProviderStatus().ollamaConfigured ? 'ollama' : 'off' })
+      const sourceLabel =
+        verdict.provider === 'rule-based'
+          ? 'Built-in checks'
+          : verdict.provider === 'prune'
+            ? `Prune gateway${verdict.model ? ` · ${verdict.model}` : ''}`
+            : verdict.provider === 'adaption'
+              ? `Adaption reviewer${verdict.model ? ` · ${verdict.model}` : ''}`
+              : verdict.provider === 'featherless'
+                ? `Featherless${verdict.model ? ` · ${verdict.model}` : ''}`
+                : 'AI review'
       res.json({
         ...verdict,
-        source: verdict.provider === 'rule-based' ? 'Built-in checks' : 'AI review',
+        source: sourceLabel,
         advisory: verdict.advisory ? 'This review used built-in checks.' : undefined
       })
     } catch (err) {
@@ -303,6 +313,17 @@ export function createUndoAiApp(options?: {
       res.json({ state: workspace(res).reset() })
     } catch (err) {
       res.status(500).json({ error: errorMessage(err) })
+    }
+  })
+
+  // Toggle genuine Graphify dependency graph (graphify-out/graph.json) vs static import fallback inside the session workspace
+  app.post('/api/sandbox/graphify-mode', sandboxMutationLimiter, (req: Request, res: Response) => {
+    try {
+      const enabled = Boolean(req.body?.enabled)
+      const state = workspace(res).setGraphifyEnabled(enabled)
+      res.json({ graphifyEnabled: state.graphifyEnabled, state })
+    } catch (err) {
+      res.status(errorStatus(err, 500)).json({ error: errorMessage(err) })
     }
   })
 

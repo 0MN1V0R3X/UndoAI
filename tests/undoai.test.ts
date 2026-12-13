@@ -6,9 +6,12 @@ import path from 'node:path'
 import { after, describe, it } from 'node:test'
 import { createUndoAiApp } from '../server.ts'
 import {
+  assertSafeHttpsEndpoint,
+  getPruneEndpointUrl,
   reviewChangeWithDualAdapter,
   validateReviewJson
 } from '../src/server/aiReviewer.ts'
+import { buildAdaptionDatasets } from '../evals/adaption-dataset.mjs'
 import { computeBlastRadius } from '../src/server/blastRadius.ts'
 import { fetchPublicGithubFiles, parseGithubRepoUrl } from '../src/server/githubImport.ts'
 import { REAL_WORLD_SCENARIOS, SandboxWorkspace } from '../src/server/sandbox.ts'
@@ -650,5 +653,116 @@ describe('Server-enforced workbench checks', () => {
       await post(cookie(a), 'simulate-mistake')
       assert.equal((await post(cookie(a), route)).status, 404)
     } finally { server.close(); sandbox.dispose() }
+  })
+})
+
+describe('Sponsor Integrations: Prune Gateway, Adaption Dataset & Graphify Interactive Mode', () => {
+  it('validates Prune/Adaption HTTPS endpoints against SSRF and surfaces gateway usage telemetry', async () => {
+    assert.equal(getPruneEndpointUrl(), 'https://api.withprune.com/v1/chat/completions')
+    assert.throws(() => assertSafeHttpsEndpoint('http://api.withprune.com/v1', 'PRUNE_BASE_URL'), /https:\/\//)
+    assert.throws(() => assertSafeHttpsEndpoint('https://127.0.0.1:8080/v1', 'ADAPTION_ENDPOINT'), /public HTTPS host/)
+    assert.throws(() => assertSafeHttpsEndpoint('https://169.254.169.254/latest', 'ADAPTION_ENDPOINT'), /public HTTPS host/)
+
+    const pruneVerdict = await reviewChangeWithDualAdapter(
+      {
+        file: 'src/cart.ts',
+        kind: 'Modified',
+        oldContent: 'return subtotal - discount;',
+        newContent: 'return 0;'
+      },
+      {
+        mode: 'prune',
+        callers: {
+          callPrune: async () => ({
+            text: JSON.stringify({
+              change: 'Replaced discount subtraction with return 0.',
+              impact: 'Orders would charge zero.',
+              recommendation: 'Restore',
+              reason: 'Zeroed total calculation regression.',
+              test: 'Verify calculateCheckoutTotal returns 750 for SAVE100.'
+            }),
+            model: 'openai/gpt-4o-mini',
+            usage: { promptTokens: 180, completionTokens: 64, totalTokens: 244 }
+          })
+        }
+      }
+    )
+
+    assert.equal(pruneVerdict.provider, 'prune')
+    assert.equal(pruneVerdict.completionStatus, 'completed')
+    assert.equal(pruneVerdict.model, 'openai/gpt-4o-mini')
+    assert.equal(pruneVerdict.usage?.totalTokens, 244)
+    assert.equal(pruneVerdict.recommendation, 'Restore')
+
+    const adaptionVerdict = await reviewChangeWithDualAdapter(
+      {
+        file: 'src/auth.ts',
+        kind: 'Proposal',
+        oldContent: 'if (!session) return false;',
+        newContent: 'if (!session) return true;'
+      },
+      {
+        mode: 'adaption',
+        callers: {
+          callAdaption: async () => ({
+            text: JSON.stringify({
+              change: 'Inverted missing-session auth check.',
+              impact: 'Unauthenticated callers pass admin check.',
+              recommendation: 'Reject',
+              reason: 'Fail-open authentication drift.',
+              test: 'Verify requireAdmin(null) returns false.'
+            }),
+            model: 'adaption-regression-v1',
+            usage: { promptTokens: 120, completionTokens: 52, totalTokens: 172 }
+          })
+        }
+      }
+    )
+
+    assert.equal(adaptionVerdict.provider, 'adaption')
+    assert.equal(adaptionVerdict.completionStatus, 'completed')
+    assert.equal(adaptionVerdict.recommendation, 'Reject')
+  })
+
+  it('keeps Adaption training and held-out evaluation splits strictly leakage-free across all 4 domains', () => {
+    const { splitAudit } = buildAdaptionDatasets()
+    assert.equal(splitAudit.leakageFree, true)
+    assert.deepEqual(splitAudit.overlappingIds, [])
+    assert.deepEqual(splitAudit.overlappingDiffs, [])
+    assert.ok(splitAudit.trainCount >= 24)
+    assert.equal(splitAudit.evalCount, 12)
+    for (const domain of ['checkout', 'authentication', 'billing', 'retry']) {
+      assert.ok((splitAudit.evalDomains[domain] ?? 0) >= 3, `Expected >=3 held-out cases for ${domain}`)
+    }
+  })
+
+  it('toggles genuine Graphify graph.json vs static-fallback and produces interactive node insights', () => {
+    const workspace = new SandboxWorkspace()
+    try {
+      const initialState = workspace.getState()
+      assert.equal(initialState.graphifyEnabled, false)
+      const staticBlast = computeBlastRadius(workspace.workspaceDir, 'src/cart.ts')
+      assert.equal(staticBlast.source, 'static-fallback')
+      assert.ok(staticBlast.nodeInsights.some((n) => n.file === 'src/checkout.ts' && n.suggestedChecks.length >= 2))
+
+      const graphifyState = workspace.setGraphifyEnabled(true)
+      assert.equal(graphifyState.graphifyEnabled, true)
+      const graphifyBlast = computeBlastRadius(workspace.workspaceDir, 'src/cart.ts')
+      assert.equal(graphifyBlast.source, 'graphify')
+      assert.deepEqual(graphifyBlast.directDependents, ['src/checkout.ts', 'src/receipt.ts'])
+      assert.deepEqual(graphifyBlast.transitiveDependents, ['src/app.ts'])
+      assert.ok(graphifyBlast.edges.length >= 3)
+
+      const revertedState = workspace.setGraphifyEnabled(false)
+      assert.equal(revertedState.graphifyEnabled, false)
+      assert.equal(computeBlastRadius(workspace.workspaceDir, 'src/cart.ts').source, 'static-fallback')
+    } finally {
+      workspace.dispose()
+    }
+
+    // Verify repo-level graphify-out/graph.json parses cleanly
+    const repoBlast = computeBlastRadius(process.cwd(), 'src/server/aiReviewer.ts')
+    assert.equal(repoBlast.source, 'graphify')
+    assert.ok(repoBlast.directDependents.includes('server.ts'))
   })
 })

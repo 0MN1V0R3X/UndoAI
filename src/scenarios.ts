@@ -22,6 +22,20 @@ export interface CheckProjectScenario {
   presets: CandidatePreset[]
 }
 
+export interface BlastDependencyEdge {
+  from: string
+  to: string
+  relation: string
+}
+
+export interface BlastNodeInsight {
+  file: string
+  tier: 'origin' | 'direct' | 'transitive'
+  role: string
+  whyItMatters: string
+  suggestedChecks: string[]
+}
+
 export interface BlastRadiusSummary {
   source: 'graphify' | 'static-fallback'
   targetFile: string
@@ -30,6 +44,8 @@ export interface BlastRadiusSummary {
   affectedFiles: string[]
   severity: 'low' | 'medium' | 'high'
   summary: string
+  edges?: BlastDependencyEdge[]
+  nodeInsights?: BlastNodeInsight[]
 }
 
 export interface PromptRootCauseSummary {

@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { inferPromptRootCause, detectCodeRiskSignals, type PromptRootCause } from './aiReviewer.ts'
-import { computeBlastRadius, type BlastRadiusResult } from './blastRadius.ts'
+import { buildGraphifyPayloadFromWorkspace, computeBlastRadius, type BlastRadiusResult } from './blastRadius.ts'
 import { resolveSafeWorkspacePath } from './security.ts'
 
 export interface RealWorldScenarioSummary {
@@ -36,6 +36,7 @@ export interface SandboxStatePayload {
   workspaceId: string
   projectLabel: string
   dbEngine: 'node:sqlite'
+  graphifyEnabled: boolean
   files: Record<string, string>
   snapshots: SandboxSnapshot[]
 }
@@ -501,12 +502,29 @@ export class SandboxWorkspace {
     })
   }
 
+  public hasGraphifyGraph(): boolean {
+    const graphPath = resolveSafeWorkspacePath(this.workspaceDir, 'graphify-out/graph.json')
+    return fs.existsSync(graphPath)
+  }
+
+  public setGraphifyEnabled(enabled: boolean): SandboxStatePayload {
+    const graphPath = resolveSafeWorkspacePath(this.workspaceDir, 'graphify-out/graph.json')
+    if (enabled) {
+      const payload = buildGraphifyPayloadFromWorkspace(this.workspaceDir)
+      atomicWriteFile(graphPath, JSON.stringify(payload, null, 2) + '\n')
+    } else if (fs.existsSync(graphPath)) {
+      fs.rmSync(graphPath, { force: true })
+    }
+    return this.getState()
+  }
+
   public getState(): SandboxStatePayload {
     return {
       sandboxMode: true,
       workspaceId: this.workspaceId,
       projectLabel: this.projectLabel,
       dbEngine: 'node:sqlite',
+      graphifyEnabled: this.hasGraphifyGraph(),
       files: this.listFiles(),
       snapshots: this.getSnapshots()
     }
