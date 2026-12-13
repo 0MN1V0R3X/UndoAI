@@ -1,0 +1,61 @@
+1
+00:00:00,000 --> 00:00:07,450
+I asked my coding agent to make one button teal. The
+button looked perfect. The checkout total dropped to
+zero.
+
+2
+00:00:07,500 --> 00:00:14,950
+Here's how UndoAI helps. I describe what I want, and
+what needs to stay the same.
+
+3
+00:00:15,000 --> 00:00:22,450
+Before I hand that request to an agent, I can see what
+might change, in plain English.
+
+4
+00:00:22,500 --> 00:00:29,950
+I edit the suggested prompt and give it to my agent. Now
+the price is something we explicitly check.
+
+5
+00:00:30,000 --> 00:00:37,450
+Here's the sample the agent might send back. One file
+changes the color. A second file changes the math.
+
+6
+00:00:37,500 --> 00:00:44,950
+UndoAI flags the cart. Instead of subtracting the
+discount, the new line subtracts the entire amount.
+
+7
+00:00:45,000 --> 00:00:52,450
+This review reads the code without running it. I can
+copy a follow up and ask for a correction.
+
+8
+00:00:52,500 --> 00:00:59,950
+But can we catch the mistake before it lands? Let's try
+a separate proposal in the built in sandbox.
+
+9
+00:01:00,000 --> 00:01:07,450
+When I choose verify and apply, IntentGuard checks the
+proposed calculation on the server and blocks it.
+
+10
+00:01:07,500 --> 00:01:14,950
+I choose the baseline fix. Now the proposal subtracts
+just the discount. Let's check it again.
+
+11
+00:01:15,000 --> 00:01:22,450
+This time it passes. The cart uses the correct formula,
+and the button keeps its new color.
+
+12
+00:01:22,500 --> 00:01:29,950
+AI writes the code. UndoAI gives you control. Try the
+guided example under Verify.
+
