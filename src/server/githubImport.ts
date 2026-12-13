@@ -134,7 +134,7 @@ async function fetchWithTimeout(
       redirect: 'error',
       headers: {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'UndoAI-Sandbox/2.1'
+        'User-Agent': 'UndoAI-Sandbox'
       },
       signal: controller.signal
     })

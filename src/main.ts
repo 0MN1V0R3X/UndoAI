@@ -502,7 +502,7 @@ function renderHackerTechnicalReview(
   const gateLock = isErr ? 'BLOCKED' : isWarn ? 'HOLD' : 'UNLOCKED'
 
   const lines: Array<{ text: string; tone: CodeLineTone }> = [
-    { text: '// [UNDOAI::SEC_REVIEW] v2.1 // KERNEL_AUDIT_TRACE', tone: 'comment' },
+    { text: '// [UNDOAI::SEC_REVIEW] // KERNEL_AUDIT_TRACE', tone: 'comment' },
     { text: `// TARGET_REPO   :: ${report.project}`, tone: 'comment' },
     { text: `// SPEC_VECTOR   :: ${report.spec}${report.customSpec ? ' (CUSTOM_INJECTED)' : ''}`, tone: 'comment' },
     { text: `// COMMIT_DIFF   :: ${report.base || 'NONE'} -> ${report.candidate}`, tone: 'comment' },

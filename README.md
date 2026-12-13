@@ -1,6 +1,6 @@
 # ![UndoAI](public/undoai-logo.png)
 
-**Version 2.1 · App Bundle (`0MN1V0R3X/UndoAI`)** · [UndoAI App Icon](public/undoai-symbol.svg) · [Devfolio Submission](https://devfolio.co/projects/undoai-1774) · [Full CLI & Desktop Hub Repo (`0MN1V0R3X/UndoAI`)](https://github.com/0MN1V0R3X/UndoAI)
+**App Bundle (`0MN1V0R3X/UndoAI`)** · [UndoAI App Icon](public/undoai-symbol.svg) · [Devfolio Submission](https://devfolio.co/projects/undoai-1774) · [Full CLI & Desktop Hub Repo (`0MN1V0R3X/UndoAI`)](https://github.com/0MN1V0R3X/UndoAI)
 ### Safe Recovery, Blast-Radius Intelligence & Behavioral Verification for AI Coding Agents
 
 [![Node.js](https://img.shields.io/badge/Node.js-v24.0.0+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -22,7 +22,7 @@ AI coding agents rarely break software cleanly. Instead, they mix **valid change
 - Dropping invoice tax or webhook signature verification (`src/billing.ts`, `src/payments/webhook.ts`)
 - Logging sensitive API keys or removing retry loop caps (`src/payments.ts`, `src/queue.ts`)
 
-**UndoAI 2.1** (*Test the edit. Then decide.*) solves this in a **cloud-ready Web Workbench (`server.ts`, `workbench.html`)** — paired with our local CLI & Desktop Hub in [0MN1V0R3X/UndoAI](https://github.com/0MN1V0R3X/UndoAI) — so builders catch regressions, understand *why* the agent drifted, and roll back **only** the broken file without losing good edits.
+**UndoAI** (*Test the edit. Then decide.*) solves this in a **cloud-ready Web Workbench (`server.ts`, `workbench.html`)** — paired with our local CLI & Desktop Hub in [0MN1V0R3X/UndoAI](https://github.com/0MN1V0R3X/UndoAI) — so builders catch regressions, understand *why* the agent drifted, and roll back **only** the broken file without losing good edits.
 
 ---
 
@@ -208,5 +208,5 @@ docker run -p 3000:3000 -e NODE_ENV=production -e SANDBOX_MODE=true undoai-workb
 ---
 
 <p align="center">
-  <b>UndoAI 2.1 · Test the edit. Then decide.</b>
+  <b>UndoAI · Test the edit. Then decide.</b>
 </p>

@@ -11,7 +11,7 @@ const launcher = require(path.join(rootDir, 'launcher.cjs'))
 const generateChecks = require(path.join(rootDir, 'intent-generate.cjs'))
 
 function printHelp() {
-  console.log(`UndoAI 2.1 — Time Machine, ShadowOS & IntentGuard
+  console.log(`UndoAI — Time Machine, ShadowOS & IntentGuard
 
 Usage:
   undoai [hub] [--browser | --no-open] [--port <n>]
