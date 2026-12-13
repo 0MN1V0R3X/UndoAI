@@ -40,10 +40,14 @@ export function createSessions() {
       const id = randomUUID()
       session = { workspace: new SandboxWorkspace(), active: 0, touched: Date.now() }
       sessions.set(id, session)
+      const forwardedProto = (req.headers['x-forwarded-proto'] || '').toString().split(',')[0].trim().toLowerCase()
+      const isHttps = req.secure || forwardedProto === 'https'
       res.cookie('undoai_sid', id, {
         httpOnly: true,
-        sameSite: req.secure ? 'none' : 'lax',
-        secure: req.secure,
+        sameSite: isHttps ? 'none' : 'lax',
+        secure: isHttps,
+        ...(isHttps ? { partitioned: true } : {}),
+        maxAge: TTL,
         path: '/api'
       })
     }
