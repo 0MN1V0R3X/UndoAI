@@ -43,10 +43,12 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'"
+    ...(isProd ? ["frame-ancestors 'none'"] : [])
   ]
 
-  res.setHeader('X-Frame-Options', 'DENY')
+  if (isProd) {
+    res.setHeader('X-Frame-Options', 'DENY')
+  }
   res.setHeader('Content-Security-Policy', cspDirectives.join('; '))
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
