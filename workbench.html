@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="matrix">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -24,8 +24,34 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a href="#sandbox" class="brand" id="brandHomeLink">
-        <img class="brand-logo" src="/undoai-logo.png" alt="UndoAI" width="102" height="34" decoding="async" fetchpriority="high">
+      <a href="#sandbox" class="brand" id="brandHomeLink" aria-label="UndoAI home">
+        <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="146 108 512 512" aria-hidden="true">
+          <g class="logo-u-group">
+            <path
+              class="logo-u-body"
+              fill="currentColor"
+              fill-rule="evenodd"
+              d="M320 170H401C504 170 583 235 583 328V412A181 180 0 0 1 221 412V328A56 55 0 0 1 333 328V417A68.5 71 0 0 0 470 417V298C470 256 440 226 401 226H320ZM248.5 327.5a28.5 28.5 0 1 0 57 0 28.5 28.5 0 1 0-57 0M498 327.5a28.5 28.5 0 1 0 57 0 28.5 28.5 0 1 0-57 0"
+            />
+            <path
+              class="logo-u-flow"
+              fill="none"
+              stroke-width="26"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              pathLength="100"
+              d="M277 328V412A124.75 124.75 0 0 0 526.5 412V312C526.5 236 472 198 401 198H318"
+            />
+            <circle class="logo-eye logo-eye-l" cx="277" cy="327.5" r="14" />
+            <circle class="logo-eye logo-eye-r" cx="526.5" cy="327.5" r="14" />
+            <path
+              class="logo-undo-head"
+              fill="currentColor"
+              d="M336 145Q336 131 321 137L238 190Q228 198 238 207L321 259Q336 265 336 251Z"
+            />
+          </g>
+        </svg>
+        <span class="brand-wordmark">Undo<b>AI</b></span>
       </a>
 
       <nav class="tabs" aria-label="Workspace views">
@@ -36,6 +62,16 @@
       </nav>
 
       <div class="topbar-actions">
+        <div class="theme-switcher" role="group" aria-label="Theme">
+          <button class="theme-opt" id="themeLightBtn" data-theme-value="light" type="button" aria-pressed="false" title="Switch to Light theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <span>Light</span>
+          </button>
+          <button class="theme-opt active" id="themeMatrixBtn" data-theme-value="matrix" type="button" aria-pressed="true" title="Switch to Matrix Dark theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            <span>Matrix Dark</span>
+          </button>
+        </div>
         <button class="primary" id="topSimulateBtn" type="button">Try sandbox demo</button>
       </div>
     </div>

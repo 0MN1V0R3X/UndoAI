@@ -2175,6 +2175,53 @@ function wireEvents(): void {
   $('guideOpenEvalsBtn').onclick = () => showTab('architecture')
 }
 
+type ThemeName = 'light' | 'matrix'
+const THEME_STORAGE_KEY = 'undoai-theme'
+
+function applyTheme(theme: ThemeName, persist = true): void {
+  document.documentElement.dataset.theme = theme
+  const lightBtn = document.getElementById('themeLightBtn')
+  const matrixBtn = document.getElementById('themeMatrixBtn')
+  if (lightBtn) {
+    lightBtn.classList.toggle('active', theme === 'light')
+    lightBtn.setAttribute('aria-pressed', String(theme === 'light'))
+  }
+  if (matrixBtn) {
+    matrixBtn.classList.toggle('active', theme === 'matrix')
+    matrixBtn.setAttribute('aria-pressed', String(theme === 'matrix'))
+  }
+  if (persist) {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme)
+    } catch {
+      // ignore storage restrictions in sandboxed iframes
+    }
+  }
+}
+
+function initThemeSwitcher(): void {
+  let initial: ThemeName = 'matrix'
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
+    if (saved === 'light' || saved === 'matrix') {
+      initial = saved
+    }
+  } catch {
+    initial = 'matrix'
+  }
+  applyTheme(initial, false)
+
+  const lightBtn = document.getElementById('themeLightBtn')
+  const matrixBtn = document.getElementById('themeMatrixBtn')
+  if (lightBtn) {
+    lightBtn.onclick = () => applyTheme('light')
+  }
+  if (matrixBtn) {
+    matrixBtn.onclick = () => applyTheme('matrix')
+  }
+}
+
+initThemeSwitcher()
 wireEvents()
 populateProjectView()
 $<HTMLTextAreaElement>('pricingEditor').value = BUGGY_PRICING_CODE

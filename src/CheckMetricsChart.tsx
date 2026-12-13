@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
   Area,
@@ -22,6 +23,22 @@ export interface MetricRunPoint {
 interface ChartProps {
   projectLabel: string
   points: MetricRunPoint[]
+}
+
+function readActiveTheme(): 'light' | 'matrix' {
+  if (typeof document === 'undefined') return 'matrix'
+  return document.documentElement.dataset.theme === 'light' ? 'light' : 'matrix'
+}
+
+function useActiveTheme(): 'light' | 'matrix' {
+  const [theme, setTheme] = useState<'light' | 'matrix'>(readActiveTheme)
+  useEffect(() => {
+    const sync = () => setTheme(readActiveTheme())
+    const observer = new MutationObserver(sync)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
+  }, [])
+  return theme
 }
 
 function CustomTooltip({
@@ -91,6 +108,34 @@ function CustomTooltip({
 }
 
 function CheckMetricsChart({ projectLabel, points }: ChartProps) {
+  const theme = useActiveTheme()
+  const isLight = theme === 'light'
+  const palette = isLight
+    ? {
+        success: '#059669',
+        successActive: '#047857',
+        coverage: '#0369A1',
+        warn: '#B45309',
+        err: '#DC2626',
+        grid: '#DCE6E0',
+        axis: '#C5D8CD',
+        tick: '#4E665A',
+        dotStroke: '#FFFFFF',
+        gradTopOpacity: 0.24
+      }
+    : {
+        success: '#22F08B',
+        successActive: '#6CFFB5',
+        coverage: '#38E4C6',
+        warn: '#F7C96B',
+        err: '#FF4D5E',
+        grid: '#152E22',
+        axis: '#1D4030',
+        tick: '#7CA590',
+        dotStroke: '#040A07',
+        gradTopOpacity: 0.34
+      }
+
   const latest = points[points.length - 1]
   const prev = points.length > 1 ? points[points.length - 2] : latest
   const rateDelta = latest && prev ? latest.successRate - prev.successRate : 0
@@ -146,29 +191,29 @@ function CheckMetricsChart({ projectLabel, points }: ChartProps) {
           <ComposedChart data={points} margin={{ top: 10, right: 14, left: -12, bottom: 2 }}>
             <defs>
               <linearGradient id="undoaiSuccessGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#39ff9e" stopOpacity={0.34} />
-                <stop offset="95%" stopColor="#39ff9e" stopOpacity={0.02} />
+                <stop offset="5%" stopColor={palette.success} stopOpacity={palette.gradTopOpacity} />
+                <stop offset="95%" stopColor={palette.success} stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid stroke="#1c2a24" strokeDasharray="3 3" vertical={false} />
+            <CartesianGrid stroke={palette.grid} strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="label"
-              stroke="#7e948a"
-              tick={{ fill: '#8fa99d', fontSize: 11, fontFamily: 'Consolas, monospace' }}
+              stroke={palette.tick}
+              tick={{ fill: palette.tick, fontSize: 11, fontFamily: 'JetBrains Mono, Consolas, monospace' }}
               tickLine={false}
-              axisLine={{ stroke: '#23352d' }}
+              axisLine={{ stroke: palette.axis }}
             />
             <YAxis
               domain={[0, 100]}
               unit="%"
-              stroke="#7e948a"
-              tick={{ fill: '#8fa99d', fontSize: 11, fontFamily: 'Consolas, monospace' }}
+              stroke={palette.tick}
+              tick={{ fill: palette.tick, fontSize: 11, fontFamily: 'JetBrains Mono, Consolas, monospace' }}
               tickLine={false}
               axisLine={false}
             />
             <Tooltip
               content={<CustomTooltip />}
-              cursor={{ stroke: '#39ff9e', strokeWidth: 1, strokeDasharray: '4 4', strokeOpacity: 0.45 }}
+              cursor={{ stroke: palette.success, strokeWidth: 1, strokeDasharray: '4 4', strokeOpacity: 0.45 }}
               isAnimationActive={true}
               animationDuration={200}
               animationEasing="ease-out"
@@ -177,7 +222,7 @@ function CheckMetricsChart({ projectLabel, points }: ChartProps) {
               type="monotone"
               dataKey="successRate"
               name="Test Success Rate"
-              stroke="#39ff9e"
+              stroke={palette.success}
               strokeWidth={2.4}
               fill="url(#undoaiSuccessGrad)"
               dot={(props: { cx?: number; cy?: number; payload?: MetricRunPoint; index?: number }) => {
@@ -185,7 +230,7 @@ function CheckMetricsChart({ projectLabel, points }: ChartProps) {
                 if (typeof cx !== 'number' || typeof cy !== 'number') return <g key={index} />
                 const isErr = payload?.verdict === 'regression'
                 const isWarn = payload?.verdict === 'inconclusive'
-                const fill = isErr ? '#ff4d5e' : isWarn ? '#ffc471' : '#39ff9e'
+                const fill = isErr ? palette.err : isWarn ? palette.warn : palette.success
                 return (
                   <circle
                     key={`dot-sr-${index}`}
@@ -193,12 +238,12 @@ function CheckMetricsChart({ projectLabel, points }: ChartProps) {
                     cy={cy}
                     r={isErr ? 5.5 : 4}
                     fill={fill}
-                    stroke="#060c09"
+                    stroke={palette.dotStroke}
                     strokeWidth={2}
                   />
                 )
               }}
-              activeDot={{ r: 6, stroke: '#060c09', strokeWidth: 2, fill: '#61e0bc' }}
+              activeDot={{ r: 6, stroke: palette.dotStroke, strokeWidth: 2, fill: palette.successActive }}
               isAnimationActive={true}
               animationDuration={420}
             />
@@ -206,11 +251,11 @@ function CheckMetricsChart({ projectLabel, points }: ChartProps) {
               type="monotone"
               dataKey="coverage"
               name="Code Coverage"
-              stroke="#c6b6ff"
+              stroke={palette.coverage}
               strokeWidth={2.2}
               strokeDasharray="5 3"
-              dot={{ r: 3.5, fill: '#c6b6ff', stroke: '#060c09', strokeWidth: 1.5 }}
-              activeDot={{ r: 5.5, fill: '#c6b6ff', stroke: '#060c09', strokeWidth: 2 }}
+              dot={{ r: 3.5, fill: palette.coverage, stroke: palette.dotStroke, strokeWidth: 1.5 }}
+              activeDot={{ r: 5.5, fill: palette.coverage, stroke: palette.dotStroke, strokeWidth: 2 }}
               isAnimationActive={true}
               animationDuration={480}
             />
