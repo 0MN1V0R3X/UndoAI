@@ -1,34 +1,50 @@
-# ![UndoAI](public/undoai-logo.png)
+# UndoAI
 
-**App Bundle (`0MN1V0R3X/UndoAI`)** · [UndoAI App Icon](public/undoai-symbol.svg) · [Devfolio Submission](https://devfolio.co/projects/undoai-1774) · [Full CLI & Desktop Hub Repo (`0MN1V0R3X/UndoAI`)](https://github.com/0MN1V0R3X/UndoAI)
-### Safe Recovery, Blast-Radius Intelligence & Behavioral Verification for AI Coding Agents
+**Understand your prompt. Verify the agent's work.**
 
-[![Node.js](https://img.shields.io/badge/Node.js-v24.0.0+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![SQLite](https://img.shields.io/badge/SQLite-Native_Node-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5%2F7_Vite-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Docker](https://img.shields.io/badge/Docker-node:24--alpine-2496ED?style=for-the-badge&logo=docker&logoColor=white)](Dockerfile)
+[Watch the 90-second demo](https://youtu.be/UlctEWwJxc0) · [Launch UndoAI](https://undoai-x.ai.studio/) · [Visual walkthrough](https://undoai-x.ai.studio/#how-it-works) · [HackOdisha 6.0 submission](https://devfolio.co/projects/undoai-1774)
 
-> [Open UndoAI](https://undoai-x.ai.studio/) | [Walkthrough](UndoAI-Walkthrough.mp4) | [Devfolio](https://devfolio.co/projects/undoai-1774)
->
-> **Companion CLI & Desktop Hub**: The local git-worktree, QuickJS WASM, and Chrome/Edge Desktop Hub companion (`bin/undoai.cjs`, `undoai.cjs`) lives in [0MN1V0R3X/UndoAI](https://github.com/0MN1V0R3X/UndoAI). This repository is the standalone **Web Workbench & Cloud / AI Studio App Bundle** kept in sync with `UndoAI`.
+> “Make the checkout button teal.” The button looks right. The cart total drops from 90 credits to zero. Would you check the receipt?
 
----
+UndoAI helps you describe what must stay the same before a coding agent starts work. When the edits come back, it compares them with your request and shows where you still need a test.
 
-## 🌟 Why UndoAI Exists
+[![Watch UndoAI catch a checkout regression on YouTube](https://i.ytimg.com/vi/UlctEWwJxc0/hqdefault.jpg)](https://youtu.be/UlctEWwJxc0)
 
-AI coding agents rarely break software cleanly. Instead, they mix **valid changes** (like updating `.checkout-pay-btn` styling to `#14B8A6`) with **silent regressions** in the same turn:
-- Collapsing a `⦻850` cart subtotal and `⦻750` `SAVE100` coupon total to `⦻0` (`src/cart.ts`)
-- Flipping access middleware fail-open when a session is missing (`src/auth.ts`)
-- Dropping invoice tax or webhook signature verification (`src/billing.ts`, `src/payments/webhook.ts`)
-- Logging sensitive API keys or removing retry loop caps (`src/payments.ts`, `src/queue.ts`)
+## Try the checkout example
 
-**UndoAI** (*Test the edit. Then decide.*) solves this in a **cloud-ready Web Workbench (`server.ts`, `workbench.html`)** — paired with our local CLI & Desktop Hub in [0MN1V0R3X/UndoAI](https://github.com/0MN1V0R3X/UndoAI) — so builders catch regressions, understand *why* the agent drifted, and roll back **only** the broken file without losing good edits.
+Open [UndoAI](https://undoai-x.ai.studio/) and choose **Verify → Try a guided example → Check my changes**. You can use the example without a repository or API key.
 
----
+| File | What changed | What to do |
+| --- | --- | --- |
+| `theme.css` | The button changed from blue to teal. | Keep the styling. |
+| `cart.ts` | The calculation subtracts the entire amount instead of the discount. | Ask the agent to restore `amount - discount`. Test that 100 minus 10 gives 90. |
 
-## 🧭 Achieved Problem-Solving Agenda (Step-by-Step Pipeline)
+**See a repair in action.** Choose **Try sandbox demo**, select the pending proposal and click **Verify & apply**. IntentGuard blocks the broken calculation. Choose **Propose baseline fix**, then verify again. This separate exercise runs a built-in scenario. Pasted code stays text.
 
-Every change captured in UndoAI flows through a **6-stage diagnostic & recovery pipeline** inside the **Sandbox & Recovery** workbench (`server.ts`, `src/main.ts`, `src/server/`):
+## Choose your workflow
+
+| Goal | Start here | What you get |
+| --- | --- | --- |
+| Plan an edit | **Understand** | A plain-English forecast, technical notes and an editable prompt with acceptance checks |
+| Review an agent's work | **Verify** | A comparison of your request with a Git diff or two versions of a file |
+| Trace the impact | **History** | A timeline of sandbox edits and affected files using Graphify or the import scanner |
+| Test pricing rules | **Advanced → ShadowOS** | Nine checks against a candidate pricing function |
+| Work on your own machine | [Native CLI](bin/undoai.cjs) and Desktop Hub | Local snapshots, selective recovery and browser comparisons in Git worktrees |
+
+## Run locally
+
+Use Node.js 24 or newer. The default workflow works without a hosted model.
+
+```bash
+git clone https://github.com/0MN1V0R3X/UndoAI.git
+cd UndoAI
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). Run `npm run doctor` to check the native setup or `npm run hub` to open the Desktop Hub.
+
+## How the workbench reviews changes
 
 ### 01 · Side-by-Side Diff (`VS Code / Git View`) + Workspace Telemetry
 - Compares **Original (Before)** vs **Modified (After)** line-by-line in a real `node:sqlite` ephemeral workspace (`SANDBOX_MODE=true`), or lets you **import any public GitHub repository** (`https://github.com/owner/repo`, up to 20 JS/TS/CSS files `<= 32KB` read strictly as static text) or **paste custom Before/After diffs** (`src/server/githubImport.ts`, `src/server/sandbox.ts`).
@@ -69,7 +85,6 @@ The forecast API accepts JSON at POST /api/forecast and /api/forecast/refine wit
 
 POST /api/forecast/verify takes prompt, optional answer, checks and either diff or file, before and after fields. Submit up to 12 distinct text files, 40,000 characters total and 500 lines per file version within the 64 KB JSON limit. Binary changes and renames require separate review. Submitted changes are never applied to the project.
 
-> Need full local filesystem watching, detached `git worktree` Playwright runs (`branch-check.cjs`), or Chrome/Edge Desktop Hub launching? See [`0MN1V0R3X/UndoAI`](https://github.com/0MN1V0R3X/UndoAI).
 
 ---
 
@@ -119,7 +134,10 @@ The web workbench uses a separate temporary SQLite database and file tree per br
 
 For each built-in mistake, select its pending proposal and choose **Verify & apply**. The server runs a file-specific QuickJS check on the stored candidate. **Propose baseline fix** rejects that change and stages the original built-in code for review. Verify the fix to apply it. Imported code stays outside this execution path. The browser pricing editor is an independent exercise.
 
-The checked-in benchmark used offline rules on 10 regressions and 6 controls. This measures those fixtures only. HTTP tests are local checks. No external ArgosX score is claimed.
+The checked-in benchmark used offline rules on 10 regressions and 6 controls. This measures those fixtures only. HTTP tests are local checks.
+
+**ArgosX VibeScore 95/100** · December 13, 2026. The automated public scan covered two pages and five views. It reported a cookie issue, a configuration disclosure and two site health findings. Signed-in flows were outside its scope.
+
 - **Zero `'unsafe-eval'` CSP + HSTS**: Production enforces `Strict-Transport-Security: max-age=63072000; includeSubDomains`, `Content-Security-Policy: default-src 'self'; script-src 'self'; ...; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()` ([`src/server/security.ts`](src/server/security.ts)).
 - **CORS, Payload & Rate Protection**: Same-origin CORS default with explicit `ALLOWED_ORIGIN` allow list (trailing-slash normalized), `64KB` JSON body limit, IP rate limiting on AI (`20 req/hr`) and sandbox mutations (`60 req/15m`), and `Cache-Control: no-store` on `/api/*`.
 - **Path Confinement & Safe GitHub Reads**: `resolveSafeWorkspacePath()` rejects null bytes, `..` traversal, and Windows drive-letter escapes; `fetchPublicGithubFiles()` reads only public HTTPS `github.com` JS/TS/CSS/Graphify blobs (`<= 32KB`, max `20` files) as inert text without executing imported code.
@@ -175,17 +193,9 @@ UndoAI/
 - **Browser** *(optional, for local Playwright CLI / Desktop Hub)*: Google Chrome or Microsoft Edge (`UNDOAI_BROWSER=msedge`)
 - **AI Providers** *(all optional — deterministic rule-based analysis works out of the box)*: Local Ollama (`granite4.2:8b`), `FEATHERLESS_API_KEY`, or `GEMINI_API_KEY`
 
-### 1. Run the Web Workbench Locally
+### 1. Production build
+
 ```bash
-git clone https://github.com/0MN1V0R3X/UndoAI.git
-cd UndoAI
-npm ci --ignore-scripts
-cp .env.example .env
-
-# Development mode (Vite middleware on port 3000)
-npm run web
-
-# Production mode
 npm run build
 NODE_ENV=production SANDBOX_MODE=true npm run web:start
 ```
