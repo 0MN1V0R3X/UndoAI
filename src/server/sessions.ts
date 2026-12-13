@@ -40,7 +40,12 @@ export function createSessions() {
       const id = randomUUID()
       session = { workspace: new SandboxWorkspace(), active: 0, touched: Date.now() }
       sessions.set(id, session)
-      res.cookie('undoai_sid', id, { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/api' })
+      res.cookie('undoai_sid', id, {
+        httpOnly: true,
+        sameSite: req.secure ? 'none' : 'lax',
+        secure: req.secure,
+        path: '/api'
+      })
     }
     const current = session
     current.active++

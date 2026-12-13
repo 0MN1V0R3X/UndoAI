@@ -16,7 +16,18 @@ import {
 } from './src/server/security.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const PORT = Number(process.env.PORT) || 3000
+function readCliArg(flag: string): string | undefined {
+  const idx = process.argv.indexOf(flag)
+  if (idx !== -1 && idx + 1 < process.argv.length) {
+    return process.argv[idx + 1]
+  }
+  const prefix = `${flag}=`
+  const match = process.argv.find((arg) => arg.startsWith(prefix))
+  return match ? match.slice(prefix.length) : undefined
+}
+
+const PORT = Number(readCliArg('--port') || process.env.PORT) || 3000
+const HOST = readCliArg('--host') || process.env.HOST || '0.0.0.0'
 const IS_PROD = process.env.NODE_ENV === 'production'
 const SANDBOX_MODE = (process.env.SANDBOX_MODE ?? 'true').toLowerCase() !== 'false'
 
@@ -482,7 +493,6 @@ async function startServer(): Promise<void> {
       server: { middlewareMode: true },
       appType: 'custom'
     })
-    app.use(vite.middlewares)
     app.get(['/', '/index.html', '/workbench.html'], async (req: Request, res: Response, next) => {
       try {
         const raw = fs.readFileSync(path.resolve(__dirname, 'workbench.html'), 'utf-8')
@@ -493,6 +503,7 @@ async function startServer(): Promise<void> {
         next(err)
       }
     })
+    app.use(vite.middlewares)
   } else {
     const distDir = path.resolve(__dirname, 'dist')
     const cachedHtml = fs.readFileSync(path.join(distDir, 'workbench.html'), 'utf-8')
@@ -502,8 +513,8 @@ async function startServer(): Promise<void> {
     app.use(express.static(distDir, { index: false }))
   }
 
-  const server = app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
-    console.log(`UndoAI server listening on http://0.0.0.0:${PORT} (mode=${SANDBOX_MODE ? 'sandbox' : 'local'})`)
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`UndoAI server listening on http://${HOST}:${PORT} (mode=${SANDBOX_MODE ? 'sandbox' : 'local'})`)
   })
 
   const cleanup = () => {
