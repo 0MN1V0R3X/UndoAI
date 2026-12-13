@@ -10,6 +10,12 @@ UndoAI helps you describe what must stay the same before a coding agent starts w
 
 [![Watch UndoAI catch a checkout regression on YouTube](https://i.ytimg.com/vi/UlctEWwJxc0/hqdefault.jpg)](https://youtu.be/UlctEWwJxc0)
 
+## HackOdisha 6.0
+
+[Pre-deadline source snapshot](https://github.com/0MN1V0R3X/UndoAI/tree/hackodisha-6.0) · [Judge Q&A](outputs/UndoAI-pitch.md) · [Evaluation report](https://github.com/0MN1V0R3X/UndoAI/blob/hackodisha-6.0/evals/latest-report.json)
+
+The rule-based reviewer caught **7 of 8 regressions** and flagged **0 of 4 safe changes** on a separate 12-case dataset. This measures the baseline only. The report includes no trained Adaption result. The web app can use configured hosted providers with consent or work with built-in checks.
+
 ## Try the checkout example
 
 Open [UndoAI](https://undoai-x.ai.studio/) and choose **Verify → Try a guided example → Check my changes**. You can use the example without a repository or API key.
@@ -136,7 +142,7 @@ For each built-in mistake, select its pending proposal and choose **Verify & app
 
 The checked-in benchmark used offline rules on 10 regressions and 6 controls. This measures those fixtures only. HTTP tests are local checks.
 
-**ArgosX VibeScore 95/100** · December 13, 2026. The automated public scan covered two pages and five views. It reported a cookie issue, a configuration disclosure and two site health findings. Signed-in flows were outside its scope.
+**ArgosX Pro VibeScore 97/100** · [HackOdisha leaderboard](https://getargosx.com/events/hackodisha-6). UndoAI was tied for 13th in the provisional Pro standings on December 13, 2026. This is an event score, not an award or a guarantee of production safety.
 
 - **Zero `'unsafe-eval'` CSP + HSTS**: Production enforces `Strict-Transport-Security: max-age=63072000; includeSubDomains`, `Content-Security-Policy: default-src 'self'; script-src 'self'; ...; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()` ([`src/server/security.ts`](src/server/security.ts)).
 - **CORS, Payload & Rate Protection**: Same-origin CORS default with explicit `ALLOWED_ORIGIN` allow list (trailing-slash normalized), `64KB` JSON body limit, IP rate limiting on AI (`20 req/hr`) and sandbox mutations (`60 req/15m`), and `Cache-Control: no-store` on `/api/*`.

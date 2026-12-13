@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UndoAI • Three-minute rehearsal</title>
+<style>
+*{box-sizing:border-box}body{background:#061411;color:#effff8;font:18px/1.55 system-ui;margin:auto;padding:4vw;max-width:1100px}
+header,nav{display:flex;align-items:center;flex-wrap:wrap;gap:16px}header{justify-content:space-between}
+small,time{font:600 16px monospace;color:#50e3ae}progress{width:100%;accent-color:#50e3ae;margin:16px 0}
+h1{line-height:1.1;font-size:clamp(32px,5vw,57px);letter-spacing:-.04em}p{font-size:clamp(20px,2.2vw,30px);max-width:49ch}
+button,a{font:inherit;color:#50e3ae}button{padding:8px 20px;background:transparent;border:1px solid #50877a;border-radius:9px;cursor:pointer}
+button:first-child{background:#50e3ae;color:#061411}video{width:100%;max-height:58vh;background:black}nav{margin:24px 0}
+</style>
+<header><small>UNDOAI / JUDGE REHEARSAL</small><time>0:00 / 3:00</time></header>
+<progress max="180" value="0" aria-label="Presentation time"></progress>
+<main aria-live="polite"><small id="cue"></small><h1></h1><p></p></main>
+<video controls playsinline preload="metadata" src="UndoAI-demo.mp4" hidden></video>
+<nav><button id="play">Start</button><button id="reset">Reset</button><a href="UndoAI-demo.mp4">Video only</a><a href="https://undoai-x.ai.studio/#how-it-works">Live example</a></nav>
+<small id="note">Speaker view. Keep it private and share the video window during the demo. The recording has narration.</small>
+<script>
+const cues=[
+[0,"0:00–0:30  /  OPEN","Would you check the receipt?","Imagine you ask a coding agent to change a checkout button from blue to teal. You open the page. The color looks perfect. But a second file changed too, and now every order is free. I built UndoAI to help people who can describe what they want but may struggle to spot a mistake in a code review. Watch what happens to the total."],
+[30,"0:30–2:00  /  PLAY WITH SOUND","Demo",""],
+[120,"2:00–2:30  /  EXPLAIN","How does UndoAI know?","There are two different kinds of evidence here. With pasted code, UndoAI reads the change and flags the suspicious calculation. It never executes that snippet. In the built-in sandbox, the server checks the stored proposal before applying it. Graphify helps identify other files that might depend on the change. For real projects, the local companion can compare browser journeys across Git revisions."],
+[150,"2:30–3:00  /  CLOSE","What did we measure?","Our rule-based reviewer caught seven of eight regressions and flagged none of the four safe edits in a small held-out set. One miss is why we still ask people to run tests. ArgosX separately gave the app a Pro score of 97 out of 100. The question I want every builder to ask is simple. What else changed while I was looking at the button?"],
+[180,"3:00  /  QUESTIONS","Thank you.","Invite the judges to try Verify → Try a guided example → Check my changes."]];
+const $=s=>document.querySelector(s),v=$('video'),btn=$('#play');
+let t=0,last=0,running=false,scene=-1;
+function show(){
+ const i=cues.findLastIndex(c=>t>=c[0]);
+ if(i!==scene){
+ scene=i;$('#cue').textContent=cues[i][1];$('h1').textContent=cues[i][2];$('p').textContent=cues[i][3];
+ v.hidden=i!==1;$('h1').hidden=i===1;
+ if(i===1&&running)startVideo();
+ }
+ $('time').textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+' / 3:00';$('progress').value=t;
+ btn.textContent=running?'Pause':t>=180?'Replay':t?'Resume':'Start';
+}
+function startVideo(){v.play().catch(()=>{running=false;$('#note').textContent='Press Play on the video to continue with sound.';show()})}
+function reset(){running=false;v.pause();v.currentTime=0;t=0;show()}
+$('#reset').onclick=reset;
+btn.onclick=()=>{if(t>=180)reset();running=!running;last=performance.now();if(scene===1){if(running)startVideo();else v.pause()}show()};
+v.onplay=()=>{if(scene===1){running=true;show()}};
+v.onpause=()=>{if(scene===1&&!v.ended){running=false;show()}};
+v.onended=()=>{t=120;running=true;last=performance.now();show()};
+setInterval(()=>{if(!running)return;const now=performance.now();t=scene===1?Math.min(119.99,30+v.currentTime):Math.min(scene===0?30:180,t+(now-last)/1000);last=now;if(t>=180)running=false;show()},100);show()
+</script></html>

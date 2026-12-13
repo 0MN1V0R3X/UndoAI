@@ -21,7 +21,13 @@ I asked a coding agent to make a checkout button teal. The button looked right, 
 
 **Can a passing check guarantee safety?** No. It covers the scenario exercised. A failing baseline can make a comparison inconclusive, and pasted code cannot prove runtime behavior.
 
-**What does the 95/100 score mean?** ArgosX assessed the public surface on December 13, 2026. The scan covered two pages and five views. It excluded signed-in flows and reported four findings.
+**What does the 97/100 score mean?** The [ArgosX event board](https://getargosx.com/events/hackodisha-6) listed UndoAI at 97 in the Pro category on December 13, tied for 13th at the time of checking. Results are provisional. The earlier 95 came from a different public scan.
+
+**What if AI is unavailable?** The guided example uses built-in checks. Hosted inference is optional. A rules-based forecast cannot anticipate every possible implementation.
+
+**How do you compare with AI code review?** A review often starts with an existing patch. UndoAI starts with the request, records what should stay true and carries those checks into review. The user still chooses what to accept.
+
+**Did a trained model achieve 100% precision?** No. The deterministic baseline flagged seven real regressions and no safe examples on the separate 12-case set. It missed one regression. The dataset is small and the archived report contains no live Adaption comparison.
 
 **What did you build yourself?** I built the project solo with AI coding assistance, including Codex. I used automated tests and browser replays to check the results. The video uses local production screen captures and synthetic narration.
 
