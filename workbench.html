@@ -29,22 +29,91 @@
       </a>
 
       <nav class="tabs" aria-label="Workspace views">
-        <button class="tab active" data-tab="timeline" type="button">Sandbox &amp; Recovery</button>
-        <button class="tab" data-tab="check" type="button">Check Changes</button>
-        <button class="tab" data-tab="shadow" type="button">ShadowOS Gate</button>
-        <button class="tab" data-tab="architecture" type="button">Evals &amp; CLI</button>
-        <button class="tab" data-tab="guide" type="button">How to Use</button>
+        <button class="tab active" data-tab="understand">Understand</button>
+        <button class="tab" data-tab="verify">Verify</button>
+        <button class="tab" data-tab="timeline">History</button>
+        <button class="tab" data-tab="advanced">Advanced</button>
       </nav>
 
       <div class="topbar-actions">
-        <button class="primary" id="topSimulateBtn" type="button">Simulate Agent Mistake</button>
+        <button class="primary" id="topSimulateBtn" type="button">Try sandbox demo</button>
       </div>
     </div>
   </header>
 
   <main class="stage">
-    <!-- TAB 1 (DEFAULT): SANDBOX, BLAST RADIUS & TIME MACHINE -->
-    <section class="view" id="view-timeline">
+    <section id="view-understand" class="view flow">
+      <div class="flow-intro">
+        <div class="flow-trail"><b>01 &nbsp; Ask</b> <i></i> Understand <i></i> Build <i></i> Verify</div>
+        <h1>What should your agent <em>build?</em></h1>
+        <p>See what your prompt could change, what could go wrong and how to check the result.</p>
+      </div>
+      <form id="askForm" class="composer">
+        <textarea id="idea" aria-label="What should your agent build?" maxlength="2000" rows="4" required placeholder="Describe your idea in your own words…"></textarea>
+        <div class="flow-row">
+          <button type="button" id="projectToggle" aria-expanded="false" aria-controls="projectBox">＋ Connect project</button>
+          <button class="go" id="explain">Explain my prompt ↗</button>
+        </div>
+        <div id="projectBox" hidden>
+          <label for="projectUrl">Public GitHub repository</label>
+          <div class="flow-row"><input id="projectUrl" placeholder="owner/repository"><button type="button" id="connect">Import &amp; explain</button></div>
+          <small>Import replaces the current sandbox files and timeline. Your prompt stays here.</small>
+          <label><input type="checkbox" id="useProject"> Use current workspace <span id="projectLabel"></span></label>
+        </div>
+      </form>
+      <div class="flow-examples"><span>Try an example</span><button data-example="login">Google sign-in</button><button data-example="checkout">Teal checkout button</button><button data-example="speed">Faster pages</button></div>
+      <details class="privacy"><summary>Privacy &amp; AI settings</summary>
+        <p>UndoAI sends your request to this server. It uses server-local AI or built-in guides by default. Avoid passwords, keys and private data. Prompt history lasts in this browser tab until cleared.</p>
+        <label><input type="checkbox" id="allowForecastHost"> Allow configured hosted AI (Featherless or Gemini) to receive my prompt, clarification and matching project excerpts for this explanation.</label>
+      </details>
+      <p id="askStatus" class="feedback" role="status"></p>
+      <section id="forecast" hidden>
+        <div id="forecastBody"></div>
+        <div class="flow-box">
+          <label for="clarify" id="question"></label>
+          <div class="flow-row"><input id="clarify" maxlength="1000" placeholder="Optional answer"><button id="refine">Update explanation</button></div>
+        </div>
+        <div class="flow-box" id="buildBox">
+          <small>03 &nbsp; BUILD</small><h2>Give your agent a clearer prompt</h2>
+          <p>Edit this brief and copy it into your coding agent. Verification uses the original request and the checks above.</p>
+          <textarea id="brief" aria-label="Improved prompt" rows="9"></textarea>
+          <div class="flow-row"><button id="copyBrief">Copy improved prompt</button><button class="go" id="toVerify">Verify agent changes →</button></div>
+          <div id="copyStatus" role="status"></div>
+        </div>
+      </section>
+    </section>
+    <section id="view-verify" class="view flow" hidden>
+      <small>04 &nbsp; VERIFY</small><h1>Did the agent do what you asked?</h1>
+      <p>Paste what changed. UndoAI compares the edits with your original request and checks. Pasted code is reviewed as text and never executed.</p>
+      <div class="flow-row"><button id="backAsk">← Review prompt</button><button id="tryExample">Try a guided example</button></div>
+      <div id="verifyHint" role="status"></div>
+      <section id="verifyPanel" hidden>
+        <div class="flow-box"><small>YOUR REQUEST</small><p id="original"></p><details><summary>Review acceptance checks</summary><ul id="checkList"></ul></details></div>
+        <div class="flow-box">
+          <label for="format">How do you want to share the changes?</label>
+          <select id="format"><option value="diff">Paste a Git diff</option><option value="pair">Paste before and after</option></select>
+          <div id="patchBox"><p>Ask your agent for a unified Git diff. It shows removed lines with − and added lines with +.</p>
+            <textarea id="patch" aria-label="Git diff" rows="9" maxlength="40000" placeholder="--- a/cart.ts&#10;+++ b/cart.ts&#10;@@ -1 +1 @@"></textarea></div>
+          <div id="pairBox" hidden><label for="filename">File name</label><input id="filename" placeholder="src/cart.ts"><div class="flow-grid">
+            <label>Before<textarea id="beforeCode" rows="7" maxlength="20000"></textarea></label><label>After<textarea id="afterCode" rows="7" maxlength="20000"></textarea></label></div></div>
+          <p>Remove secrets first. Code goes to the UndoAI server for this review only.</p>
+          <button id="compare" class="go">Check my changes →</button><p id="verifyStatus" role="status"></p>
+        </div>
+        <div id="report" hidden>
+          <div id="evidence"></div>
+          <div class="flow-box"><h2>Ask your agent to follow up</h2><textarea id="correction" rows="6" aria-label="Correction prompt"></textarea><button id="copyFix">Copy follow-up</button><span id="fixStatus" role="status"></span></div>
+          <div class="flow-row"><button data-open="shadow">Practice with ShadowOS</button><button data-open="architecture">Run real tests with the CLI →</button></div>
+        </div>
+      </section>
+    </section>
+    <section id="view-advanced" class="view flow" hidden>
+      <small>ADVANCED</small><h1>Developer tools</h1>
+      <div class="flow-grid"><button data-open="check">Check changes · Replay examples</button><button data-open="shadow">ShadowOS · Test pricing</button><button data-open="architecture">Benchmarks &amp; CLI</button><button data-open="guide">How to use UndoAI</button></div>
+      <div class="flow-box"><h2>Downloads</h2><a href="/UndoAI-Native.zip">Native companion</a> &nbsp; <a href="/UndoAI-Demo.html">Rollback demo</a></div>
+    </section>
+
+    <section class="view" id="view-timeline" hidden>
+      <details class="flow saved"><summary>Prompt history for this tab</summary><div id="past"></div><button id="clearPast">Clear prompts</button></details>
       <div class="wrap">
         <div class="workspace-hero">
           <div class="workspace-hero-copy">
@@ -201,6 +270,7 @@
                 </div>
               </div>
               <div class="row">
+                <label><input type="checkbox" id="allowReviewHost"> Allow hosted AI to receive this snapshot</label>
                 <button class="ai-btn" id="runDualReviewBtn" type="button">Run AI Review</button>
                 <button id="runAiReviewBtn" type="button">Gemini Review</button>
               </div>
@@ -657,6 +727,7 @@
               <p class="eyebrow">Phase 4 · Verified Coding-Agent Regression Suite</p>
               <h1 class="view-title" style="margin:4px 0 0">Regression Eval Scorecard (<code>evals/latest-report.json</code>)</h1>
             </div>
+            <span id="flowScore"></span>
             <span id="evalGeneratedMeta" class="muted mono small-note">Loading…</span>
           </div>
 
@@ -812,7 +883,7 @@ cd UndoAI
 npm ci --ignore-scripts
 npm test          # runs recovery, proposal &amp; QuickJS ShadowOS tests
 npm run test:web  # runs workbench sandbox, blast-radius, AI retry &amp; security tests
-npm run eval      # runs 16-case coding-agent regression benchmark
+npm run eval      # runs 16 regression and 16 prompt checks
 npm run web       # launches local workbench dev server on port 3000</pre>
           </li>
         </ol>

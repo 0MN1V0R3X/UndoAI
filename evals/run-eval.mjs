@@ -1,3 +1,4 @@
+import { evaluateFlow } from './forecast.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -126,9 +127,12 @@ async function runEval() {
       avgLatencyMs
     },
     adaptionAdapter: { status: 'not_configured' },
+    forecast: await evaluateFlow(),
     cases: results
   }
 
+  console.log('Prompt and verification checks:', report.forecast.passed, '/', report.forecast.total)
+  if (report.forecast.passed !== report.forecast.total) process.exitCode = 1
   report.adaptionAdapter = await sendToAdaptionIfConfigured(report)
   fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + '\n', 'utf-8')
 

@@ -1,3 +1,5 @@
+import { forecast } from './src/server/forecast.ts'
+import { verify } from './src/server/verify.ts'
 import { createSessions } from './src/server/sessions.ts'
 import 'dotenv/config'
 import express, { type Express, type Request, type Response } from 'express'
@@ -146,6 +148,29 @@ export function createUndoAiApp(options?: {
   })
   const workspace = (res: Response): SandboxWorkspace => res.locals.workspace
 
+  app.post(['/api/forecast', '/api/forecast/refine'], aiRateLimiter, (req,res,next) => {
+    if (req.body?.project === true) sandbox.attach(req,res,next)
+    else next()
+  }, async (req, res) => {
+    try {
+      const gemini = process.env.GEMINI_API_KEY?.trim() ? async (contents: string, systemInstruction: string) => {
+        const response = await getAiClient().models.generateContent({
+          model: resolveModel(process.env.UNDOAI_GEMINI_MODEL),
+          contents,
+          config: { systemInstruction, responseMimeType: 'application/json', abortSignal: AbortSignal.timeout(15000) }
+        })
+        return response.text ?? ''
+      } : undefined
+      res.json(await forecast(req.body ?? {}, res.locals.workspace, { gemini }))
+    } catch (err) {
+      res.status(errorStatus(err, 400)).json({ error: errorMessage(err) })
+    }
+  })
+  app.post('/api/forecast/verify', sandboxMutationLimiter, (req, res) => {
+    try { res.json(verify(req.body ?? {})) }
+    catch (err) { res.status(errorStatus(err, 400)).json({ error: errorMessage(err) }) }
+  })
+
   app.get('/health', (_req: Request, res: Response) => {
     const status = getAiProviderStatus()
     res.json({
@@ -200,7 +225,7 @@ export function createUndoAiApp(options?: {
         newContent: typeof entry.body === 'string' ? entry.body : null,
         localFlags: Array.isArray(localFlags) ? localFlags : [],
         blastRadiusFiles: blastFiles
-      })
+      }, req.body.allowHosted === true ? undefined : { mode: getAiProviderStatus().ollamaConfigured ? 'ollama' : 'off' })
       res.json(verdict)
     } catch (err) {
       res.status(502).json({ error: errorMessage(err) })
@@ -331,6 +356,7 @@ export function createUndoAiApp(options?: {
   // Existing Gemini API endpoints (rate-limited, server-only)
   app.post('/api/gemini/review', aiRateLimiter, async (req: Request, res: Response) => {
     try {
+      if (req.body?.allowHosted !== true) { res.status(400).json({ error: 'Hosted review requires consent.' }); return }
       const { entry, localFlags, model: rawModel } = req.body ?? {}
       if (!entry || typeof entry.file !== 'string' || typeof entry.kind !== 'string') {
         res.status(400).json({ error: 'Invalid snapshot entry payload.' })

@@ -56,12 +56,18 @@ Every change captured in UndoAI flows through a **6-stage diagnostic & recovery 
 
 ## 🧩 Workbench Views & Local Companion Architecture
 
-### Web Workbench Tabs (`workbench.html`)
-1. **Sandbox & Recovery**: Interactive `node:sqlite` time machine, public GitHub import, custom diff tester, aligned diff viewer, Dual AI/rule review, live simulation, Graphify/static blast radius, selective restore, and conflict testing.
-2. **Check Changes**: Guided `"Check my changes"` flow (`Fieldnotes Store`, `Mandir Studio` `Content-Signal` pilot, first-commit & missing-Playwright edge cases), Recharts telemetry, inline custom Playwright spec runner, and server-side Gemini check drafting (`/api/gemini/draft-check`).
-3. **ShadowOS Gate**: Live side-by-side storefront preview (`⦻750` vs `⦻0` blocked while teal CTA passes) executing under strict `script-src 'self'` CSP via `src/safeJsEval.ts`, plus natural-language acceptance check synthesis (`/api/gemini/synthesize-check`).
-4. **Evals & CLI**: Live **16-case Regression Eval Scorecard** (`evals/latest-report.json`: `16/16` passed, `100%` precision, `100%` recall, `100%` JSON validity) + Hosted vs Local command guide.
-5. **How to Use**: Interactive 5-step walkthrough launcher.
+### Ask, understand, build and verify
+
+1. **Understand** opens first. Enter a request such as "Make the checkout button teal without changing prices." Each point includes a plain explanation and its technical meaning. Clarify the scope and edit the proposed brief before copying it to your agent.
+2. **Verify** compares the original goal, clarification and acceptance checks with a pasted unified diff or two file versions. Try the guided checkout example to see a visual request that also changed a price. The review only examines text. Related words and changed styles are partial evidence. Use real tests to confirm behavior.
+3. **History** holds up to ten prompts, clarifications, editable briefs and checks in tab session storage. Clear them there. The sandbox timeline separately tracks simulated mistakes, manual edits, dependency impact, proposal checks and selective restores.
+4. **Advanced** opens the guided examples, ShadowOS pricing exercise, evaluation results and native CLI instructions.
+
+The optional project import replaces the temporary sandbox with a sample of public GitHub files. UndoAI lists keyword matches and dependencies from that sample. Imported files are never executed by this flow. A forecast describes possible changes, not a guarantee of how an agent will implement them.
+
+The forecast API accepts JSON at POST /api/forecast and /api/forecast/refine with prompt, optional answer, project and allowHosted fields. Set project to true to inspect the current session. Local Ollama is preferred in auto mode. Hosted fallback to Featherless or Gemini requires explicit opt-in for the request. If unavailable, built-in guides cover sign-in, checkout, performance and interface changes, with a general checklist for other requests. Keep secrets out of prompts and submitted code.
+
+POST /api/forecast/verify takes prompt, optional answer, checks and either diff or file, before and after fields. Submit up to 12 distinct text files, 40,000 characters total and 500 lines per file version within the 64 KB JSON limit. Binary changes and renames require separate review. Submitted changes are never applied to the project.
 
 > Need full local filesystem watching, detached `git worktree` Playwright runs (`branch-check.cjs`), or Chrome/Edge Desktop Hub launching? See [`0MN1V0R3X/UndoAI`](https://github.com/0MN1V0R3X/UndoAI).
 
@@ -81,7 +87,7 @@ flowchart TD
         Blast["Blast Radius Engine (src/server/blastRadius.ts)\ngraphify-out/graph.json → Static Fallback"]
         GH["Static GitHub Importer (src/server/githubImport.ts)"]
         DualAI["Dual AI Reviewer (src/server/aiReviewer.ts)\nOllama → Featherless / Gemini → Rules"]
-        Eval["16-Case Regression Eval (evals/run-eval.mjs)"]
+        Eval["32-Case Evaluation (evals/run-eval.mjs)"]
     end
 
     subgraph LocalCompanion["Companion CLI & Desktop Hub (0MN1V0R3X/UndoAI)"]
@@ -126,7 +132,7 @@ The checked-in benchmark used offline rules on 10 regressions and 6 controls. Th
 ```text
 UndoAI/
 ├── server.ts                    # Express + Vite/production server (0.0.0.0:${PORT}, /health, /api/*)
-├── workbench.html                   # 5-tab Web Workbench entry point
+├── workbench.html                   # Prompt-first Web Workbench entry point
 ├── metadata.json                # App bundle capability manifest
 ├── vite.config.ts               # Vite 8 + React/Tailwind bundler configuration
 ├── Dockerfile                   # Multi-stage node:24-alpine container image
@@ -154,9 +160,9 @@ UndoAI/
 ├── evals/
 │   ├── regressions.json         # 16 coding-agent regression & safe control benchmark cases
 │   ├── run-eval.mjs             # Precision, recall, JSON validity & latency evaluator
-│   └── latest-report.json       # Verified 16/16 evaluation scorecard
+│   └── latest-report.json       # Separate regression and prompt scorecards
 ├── tests/
-│   └── undoai.test.ts           # 15-test workbench, CSP eval, Blast Radius, AI retry & security suite
+│   └── undoai.test.ts           # Workbench, CSP eval, Blast Radius, AI retry & security suite
 └── package.json                 # Node >=24.0.0 engine pin & App Bundle scripts
 ```
 
@@ -193,7 +199,7 @@ npm run test:web                 # Web workbench, session isolation and approval
 npm run test:production          # Build and smoke test in Chrome
 npm run test:app                 # Native application comparisons
 npm run test:hub                 # Hub and CLI
-npm run eval                     # 16-case coding-agent regression benchmark (16/16 passed)
+npm run eval                     # 16 regression cases plus 16 offline prompt and verification cases
 ```
 
 ### 3. Deploy via Docker (Render / Railway)

@@ -1,4 +1,5 @@
 import './styles.css'
+import { initFlow, setWorkspace } from './flow'
 import {
   CHECK_PROJECTS,
   INITIAL_TIMELINE,
@@ -597,13 +598,17 @@ function currentModel(): SupportedModel {
   return ($<HTMLSelectElement>('modelSelect').value as SupportedModel) || 'gemini-3.5-flash-lite'
 }
 
-type AppTab = 'check' | 'shadow' | 'timeline' | 'architecture' | 'guide'
+type AppTab = 'understand' | 'verify' | 'advanced' | 'check' | 'shadow' | 'timeline' | 'architecture' | 'guide'
 
 function showTab(tab: AppTab): void {
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.tab === tab)
+    const selected = btn.dataset.tab === (['check','shadow','architecture','guide'].includes(tab) ? 'advanced' : tab)
+    btn.classList.toggle('active', selected)
+    if (selected) btn.setAttribute('aria-current', 'page')
+    else btn.removeAttribute('aria-current')
   })
-  ;(['check', 'shadow', 'timeline', 'architecture', 'guide'] as const).forEach((name) => {
+  window.scrollTo(0, 0)
+  ;(['understand', 'verify', 'advanced', 'check', 'shadow', 'timeline', 'architecture', 'guide'] as const).forEach((name) => {
     $(`view-${name}`).hidden = name !== tab
   })
   if (tab === 'timeline') {
@@ -1434,6 +1439,7 @@ interface EvalCaseRow {
 }
 
 interface EvalReportPayload {
+  forecast?: { total:number; passed:number }
   generatedAt: string
   providerMode?: string
   aiProviderMode?: string
@@ -1468,7 +1474,9 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 function applySandboxState(state: SandboxApiState, preferredEntryId?: number, direction: -1 | 0 | 1 = 0): void {
+  $<HTMLInputElement>('allowReviewHost').checked = false
   currentWorkspaceId = state.workspaceId
+  setWorkspace(state)
   if (state.files) {
     sandboxFiles = { ...state.files }
   }
@@ -1551,6 +1559,7 @@ async function loadEvalReport(): Promise<void> {
     const passed = s.truePositives + s.trueNegatives
     const modeLabel = report.providerMode ?? report.aiProviderMode ?? 'auto'
     const rows = report.results ?? report.cases ?? []
+    $('flowScore').textContent = report.forecast ? report.forecast.passed + '/' + report.forecast.total + ' prompt and verification checks passed (offline)' : ''
     $('statEvalScore').textContent = `${passed}/${s.totalCases} passed · ${s.precisionPct}% precision`
     $('evalGeneratedMeta').textContent = `Updated ${new Date(report.generatedAt).toLocaleString()} · mode: ${modeLabel}`
 
@@ -1829,7 +1838,7 @@ function wireEvents(): void {
         rootCause?: PromptRootCauseSummary
       }>('/api/review', {
         method: 'POST',
-        body: JSON.stringify({ entry, localFlags: computeRiskFlags(entry) })
+        body: JSON.stringify({ entry, localFlags: computeRiskFlags(entry), allowHosted: $<HTMLInputElement>('allowReviewHost').checked })
       })
       renderAiReviewResult(r)
       if (r.rootCause) {
@@ -1858,6 +1867,7 @@ function wireEvents(): void {
     btn.disabled = true
     btn.textContent = 'Reviewing…'
     try {
+      if (!$<HTMLInputElement>('allowReviewHost').checked) throw Error('Enable hosted review to send this snapshot to Gemini.')
       const r = await reviewSnapshot(entry, currentModel())
       renderAiReviewResult(r)
     } catch (err) {
@@ -1907,7 +1917,7 @@ function wireEvents(): void {
 
   $('brandHomeLink').onclick = (ev) => {
     ev.preventDefault()
-    showTab('timeline')
+    showTab('understand')
   }
   $('scenarioSelect').onchange = updateScenarioPromptPreview
   $('runScenarioBtn').onclick = () => triggerSimulateAgentMistake()
@@ -2170,7 +2180,8 @@ populateProjectView()
 $<HTMLTextAreaElement>('pricingEditor').value = BUGGY_PRICING_CODE
 renderShadowGate()
 renderTimeline()
-showTab('timeline')
+initFlow(showTab, state => applySandboxState(state as SandboxApiState))
+showTab('understand')
 loadRealWorldScenarios().catch(console.error)
 loadSandboxState().catch(console.error)
 loadProviderStatus().catch(console.error)

@@ -366,7 +366,7 @@ function getLocalOllamaModel(): string {
   return model
 }
 
-async function defaultCallOllama(prompt: string, system: string): Promise<string> {
+export async function defaultCallOllama(prompt: string, system: string): Promise<string> {
   const endpoint = getSafeOllamaEndpoint()
   const model = getLocalOllamaModel()
   const controller = new AbortController()
@@ -394,7 +394,7 @@ async function defaultCallOllama(prompt: string, system: string): Promise<string
   }
 }
 
-async function defaultCallFeatherless(prompt: string, system: string): Promise<string> {
+export async function defaultCallFeatherless(prompt: string, system: string): Promise<string> {
   const apiKey = (process.env.FEATHERLESS_API_KEY || '').trim()
   if (!apiKey) {
     throw new Error('FEATHERLESS_API_KEY is not configured.')

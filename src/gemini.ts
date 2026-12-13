@@ -39,6 +39,7 @@ export async function reviewSnapshot(entry: TimelineEntry, model: SupportedModel
   const flags = computeRiskFlags(entry)
   return postJson<ReviewResult>('/api/gemini/review', {
     entry,
+    allowHosted: true,
     localFlags: flags,
     model
   })

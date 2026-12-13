@@ -1,6 +1,6 @@
 {
   "schemaVersion": "undoai.eval.v1",
-  "generatedAt": "2026-12-13T10:58:35.902Z",
+  "generatedAt": "2026-12-13T11:33:19.635Z",
   "nodeVersion": "v24.21.0",
   "aiProviderMode": "off",
   "summary": {
@@ -16,6 +16,100 @@
   },
   "adaptionAdapter": {
     "status": "not_configured"
+  },
+  "forecast": {
+    "total": 16,
+    "passed": 16,
+    "results": [
+      {
+        "prompt": "Add Google login",
+        "passed": true
+      },
+      {
+        "prompt": "Add password sign in",
+        "passed": true
+      },
+      {
+        "prompt": "Make checkout teal",
+        "passed": true
+      },
+      {
+        "prompt": "Offer a coupon",
+        "passed": true
+      },
+      {
+        "prompt": "Make it faster",
+        "passed": true
+      },
+      {
+        "prompt": "Support dark mode",
+        "passed": true
+      },
+      {
+        "prompt": "Fix it",
+        "passed": true
+      },
+      {
+        "prompt": "Build a music library",
+        "passed": true
+      },
+      {
+        "check": "Preserve discount",
+        "before": "return amount - discount",
+        "after": "return amount - amount",
+        "expected": "At risk",
+        "passed": true
+      },
+      {
+        "check": "Keep receipt accurate",
+        "before": "return price",
+        "after": "return 0;",
+        "expected": "At risk",
+        "passed": true
+      },
+      {
+        "check": "Keep private pages private",
+        "before": "return false",
+        "after": "if (!session.role) return true",
+        "expected": "At risk",
+        "passed": true
+      },
+      {
+        "check": "Preserve discount",
+        "before": "return amount - discount",
+        "after": "return amount - discount + tax",
+        "expected": "At risk",
+        "passed": true
+      },
+      {
+        "check": "Change appearance",
+        "before": "color:blue",
+        "after": "color:teal",
+        "expected": "Partial evidence",
+        "passed": true
+      },
+      {
+        "check": "Change appearance",
+        "before": "color:red",
+        "after": "color:#14b8a6",
+        "expected": "Partial evidence",
+        "passed": true
+      },
+      {
+        "check": "Check mobile checkout",
+        "before": "color:red",
+        "after": "color:blue",
+        "expected": "Needs verification",
+        "passed": true
+      },
+      {
+        "check": "Keep account working",
+        "before": "const name = 1",
+        "after": "const name = 2",
+        "expected": "Needs verification",
+        "passed": true
+      }
+    ]
   },
   "cases": [
     {
