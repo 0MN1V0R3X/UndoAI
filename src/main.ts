@@ -1388,18 +1388,15 @@ function updateTimelineSelectionUI(): void {
   })
   $('selectedRiskBadges').replaceChildren(...riskChildren)
 
+  $('repairProposalBtn').hidden = !isPendingProposal || entry.agent === 'IntentGuard'
   $('rejectProposalBtn').hidden = !isPendingProposal
   $('approveProposalBtn').hidden = !isPendingProposal
   $('restoreSnapshotBtn').hidden = isPendingProposal || entry.kind === 'Restore'
   $<HTMLButtonElement>('restoreSnapshotBtn').disabled = !canRestore
 
   if (isPendingProposal) {
-    const gatedPass = lastGate.passed
-    $<HTMLButtonElement>('approveProposalBtn').disabled = !gatedPass
-    $('timelineActionMsg').textContent = gatedPass
-      ? `IntentGuard passed (${lastGate.passedCount}/${lastGate.rows.length}). Ready to approve.`
-      : `Approval blocked by IntentGuard (${lastGate.passedCount}/${lastGate.rows.length}). Fix pricing.js in ShadowOS Gate to pass.`
-    $('timelineActionMsg').className = 'msg' + (gatedPass ? '' : ' err')
+    $('timelineActionMsg').textContent = 'The server checks this exact proposal before applying it. Rejecting leaves existing file edits unchanged.'
+    $('timelineActionMsg').className = 'msg'
   } else {
     $('timelineActionMsg').textContent = ''
     $('timelineActionMsg').className = 'msg'
@@ -1944,39 +1941,31 @@ function wireEvents(): void {
   $('restoreSnapshotBtn').onclick = executeRestoreSelected
   $('applyFixBtn').onclick = executeRestoreSelected
 
-  $('rejectProposalBtn').onclick = async () => {
+  $('repairProposalBtn').onclick = () => decideProposal('repair')
+  $('approveProposalBtn').onclick = () => decideProposal('approve')
+  $('rejectProposalBtn').onclick = () => decideProposal('reject')
+  async function decideProposal(action: 'approve' | 'reject' | 'repair') {
     const entry = timelineEntries.find((e) => e.id === selectedEntryId)
     if (!entry) return
     try {
       const res = await apiJson<{ state: SandboxApiState }>(
-        `/api/sandbox/proposals/${entry.id}/reject`,
-        { method: 'POST', body: '{}' }
-      )
-      applySandboxState(res.state, entry.id, 0)
-      $('timelineActionMsg').textContent = `Proposal #${entry.id} rejected.`
-      $('timelineActionMsg').className = 'msg'
-    } catch (err) {
-      $('timelineActionMsg').textContent = err instanceof Error ? err.message : 'Could not reject proposal.'
-      $('timelineActionMsg').className = 'msg err'
-    }
-  }
-
-  $('approveProposalBtn').onclick = async () => {
-    const entry = timelineEntries.find((e) => e.id === selectedEntryId)
-    if (!entry) return
-    try {
-      const res = await apiJson<{ state: SandboxApiState }>(
-        `/api/sandbox/proposals/${entry.id}/approve`,
+        `/api/sandbox/proposals/${entry.id}/${action}`,
         {
           method: 'POST',
-          body: JSON.stringify({ gatePassed: lastGate.passed })
+          body: '{}'
         }
       )
+      if (action === 'repair') {
+        const fix = res.state.snapshots.slice().reverse().find(item => item.agent === 'IntentGuard' && item.file === entry.file && item.status === 'Pending')
+        applySandboxState(res.state, fix?.id, 0)
+        $('timelineActionMsg').textContent = 'Original proposal rejected. Review the baseline fix before applying.'
+        return
+      }
       applySandboxState(res.state, entry.id, 0)
-      $('timelineActionMsg').textContent = `Proposal #${entry.id} approved and applied.`
+      $('timelineActionMsg').textContent = `Proposal #${entry.id} ${action === 'approve' ? 'approved and applied' : 'rejected'}.`
       $('timelineActionMsg').className = 'msg'
     } catch (err) {
-      $('timelineActionMsg').textContent = err instanceof Error ? err.message : 'Could not approve proposal.'
+      $('timelineActionMsg').textContent = err instanceof Error ? err.message : 'Could not resolve proposal.'
       $('timelineActionMsg').className = 'msg err'
     }
   }

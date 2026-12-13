@@ -1,3 +1,4 @@
+import { createSessions } from './src/server/sessions.ts'
 import 'dotenv/config'
 import express, { type Express, type Request, type Response } from 'express'
 import fs from 'node:fs'
@@ -60,8 +61,8 @@ function injectSeoMetadata(html: string, req: Request): string {
   const origin = resolveCanonicalOrigin(req)
   if (!origin) return html
   return html
-    .replace('<link rel="canonical" href="https://0mn1v0r3x.github.io/UndoAI/" />', `<link rel="canonical" href="${origin}/" />`)
-    .replace('<meta property="og:url" content="https://0mn1v0r3x.github.io/UndoAI/" />', `<meta property="og:url" content="${origin}/" />`)
+    .replace('<link rel="canonical" href="https://undoaix.ai.studio/" />', `<link rel="canonical" href="${origin}/" />`)
+    .replace('<meta property="og:url" content="https://undoaix.ai.studio/" />', `<meta property="og:url" content="${origin}/" />`)
     .replace('<meta property="og:image" content="/undoai-logo.png" />', `<meta property="og:image" content="${origin}/undoai-logo.png" />`)
     .replace('<meta name="twitter:image" content="/undoai-logo.png" />', `<meta name="twitter:image" content="${origin}/undoai-logo.png" />`)
 }
@@ -103,12 +104,11 @@ function errorStatus(err: unknown, fallback = 500): number {
 }
 
 export function createUndoAiApp(options?: {
-  sandbox?: SandboxWorkspace
   aiRateLimitMax?: number
   sandboxRateLimitMax?: number
-}): { app: Express; sandbox: SandboxWorkspace } {
+}): { app: Express; sandbox: ReturnType<typeof createSessions> } {
   const app = express()
-  const sandbox = options?.sandbox ?? new SandboxWorkspace()
+  const sandbox = createSessions()
 
   app.disable('x-powered-by')
   app.set('trust proxy', 1)
@@ -129,6 +129,12 @@ export function createUndoAiApp(options?: {
   })
 
   // Phase 3: Clean /health endpoint with zero sensitive data
+  app.use(['/api/sandbox', '/api/review', '/api/blast-radius'], (req, res, next) => {
+    if (req.path === '/scenarios') return next()
+    sandbox.attach(req, res, next)
+  })
+  const workspace = (res: Response): SandboxWorkspace => res.locals.workspace
+
   app.get('/health', (_req: Request, res: Response) => {
     const status = getAiProviderStatus()
     res.json({
@@ -172,7 +178,7 @@ export function createUndoAiApp(options?: {
       }
       let blastFiles: string[] = []
       try {
-        blastFiles = computeBlastRadius(sandbox.workspaceDir, entry.file).affectedFiles
+        blastFiles = computeBlastRadius(workspace(res).workspaceDir, entry.file).affectedFiles
       } catch {
         blastFiles = []
       }
@@ -198,7 +204,7 @@ export function createUndoAiApp(options?: {
       return
     }
     try {
-      const result = computeBlastRadius(sandbox.workspaceDir, file)
+      const result = computeBlastRadius(workspace(res).workspaceDir, file)
       res.json(result)
     } catch (err) {
       res.status(400).json({ error: errorMessage(err) })
@@ -208,7 +214,7 @@ export function createUndoAiApp(options?: {
   // Phase 1: Ephemeral Public Sandbox API backed by real node:sqlite
   app.get('/api/sandbox/state', (_req: Request, res: Response) => {
     try {
-      res.json(sandbox.getState())
+      res.json(workspace(res).getState())
     } catch (err) {
       res.status(500).json({ error: errorMessage(err) })
     }
@@ -224,7 +230,7 @@ export function createUndoAiApp(options?: {
         typeof req.body?.scenarioId === 'string' && req.body.scenarioId.trim()
           ? req.body.scenarioId.trim()
           : 'checkout-promo-refactor'
-      const out = sandbox.simulateScenario(scenarioId)
+      const out = workspace(res).simulateScenario(scenarioId)
       res.json(out)
     } catch (err) {
       res.status(errorStatus(err, 500)).json({ error: errorMessage(err) })
@@ -239,23 +245,22 @@ export function createUndoAiApp(options?: {
     }
     try {
       const simulateDiskConflict = Boolean(req.body?.simulateDiskConflict)
-      const out = sandbox.restoreSnapshot(id, { simulateDiskConflict })
+      const out = workspace(res).restoreSnapshot(id, { simulateDiskConflict })
       res.json(out)
     } catch (err) {
       res.status(errorStatus(err, 500)).json({ error: errorMessage(err) })
     }
   })
 
-  app.post('/api/sandbox/proposals/:id/:action', sandboxMutationLimiter, (req: Request, res: Response) => {
+  app.post('/api/sandbox/proposals/:id/:action', sandboxMutationLimiter, async (req: Request, res: Response) => {
     const id = Number(req.params.id)
     const action = req.params.action
-    if (!Number.isInteger(id) || id <= 0 || (action !== 'approve' && action !== 'reject')) {
+    if (!Number.isInteger(id) || id <= 0 || (action !== 'approve' && action !== 'reject' && action !== 'repair')) {
       res.status(400).json({ error: 'Invalid proposal action.' })
       return
     }
     try {
-      const gatePassed = req.body?.gatePassed !== false
-      const state = sandbox.resolveProposal(id, action, { gatePassed })
+      const state = await workspace(res).resolveProposal(id, action)
       res.json({ state })
     } catch (err) {
       res.status(errorStatus(err, 500)).json({ error: errorMessage(err) })
@@ -264,7 +269,7 @@ export function createUndoAiApp(options?: {
 
   app.post('/api/sandbox/reset', sandboxMutationLimiter, (_req: Request, res: Response) => {
     try {
-      res.json({ state: sandbox.reset() })
+      res.json({ state: workspace(res).reset() })
     } catch (err) {
       res.status(500).json({ error: errorMessage(err) })
     }
@@ -275,7 +280,7 @@ export function createUndoAiApp(options?: {
     try {
       const repoUrl = typeof req.body?.repoUrl === 'string' ? req.body.repoUrl : ''
       const imported = await fetchPublicGithubFiles(repoUrl)
-      const state = sandbox.loadExternalWorkspace(`${imported.repoLabel}@${imported.branch}`, imported.files)
+      const state = workspace(res).loadExternalWorkspace(`${imported.repoLabel}@${imported.branch}`, imported.files)
       res.json({
         repoLabel: imported.repoLabel,
         branch: imported.branch,
@@ -305,7 +310,7 @@ export function createUndoAiApp(options?: {
         return
       }
 
-      const out = sandbox.recordCustomEdit(file, afterContent, { beforeContent, runLabel })
+      const out = workspace(res).recordCustomEdit(file, afterContent, { beforeContent, runLabel })
       res.json(out)
     } catch (err) {
       res.status(errorStatus(err, 400)).json({ error: errorMessage(err) })
@@ -478,7 +483,7 @@ async function startServer(): Promise<void> {
       appType: 'custom'
     })
     app.use(vite.middlewares)
-    app.get(['/', '/workbench.html'], async (req: Request, res: Response, next) => {
+    app.get(['/', '/index.html', '/workbench.html'], async (req: Request, res: Response, next) => {
       try {
         const raw = fs.readFileSync(path.resolve(__dirname, 'workbench.html'), 'utf-8')
         const html = injectSeoMetadata(await vite.transformIndexHtml(req.originalUrl, raw), req)
@@ -491,13 +496,13 @@ async function startServer(): Promise<void> {
   } else {
     const distDir = path.resolve(__dirname, 'dist')
     const cachedHtml = fs.readFileSync(path.join(distDir, 'workbench.html'), 'utf-8')
-    app.use(express.static(distDir, { index: false }))
-    app.get('*', (req: Request, res: Response) => {
+    app.get(['/', '/index.html', '/workbench.html'], (req: Request, res: Response) => {
       res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(injectSeoMetadata(cachedHtml, req))
     })
+    app.use(express.static(distDir, { index: false }))
   }
 
-  const server = app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
     console.log(`UndoAI server listening on http://0.0.0.0:${PORT} (mode=${SANDBOX_MODE ? 'sandbox' : 'local'})`)
   })
 

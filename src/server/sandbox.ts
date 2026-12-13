@@ -1,3 +1,5 @@
+import { getQuickJS } from 'quickjs-emscripten'
+import { verifyProposal } from './intentGuard.ts'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -533,7 +535,6 @@ export class SandboxWorkspace {
 
     this.clearWorkspaceDir()
     this.db.prepare('DELETE FROM snapshots').run()
-    this.db.prepare("DELETE FROM sqlite_sequence WHERE name = 'snapshots'").run()
     this.projectLabel = label
 
     for (const [relPath, content] of entries) {
@@ -765,11 +766,9 @@ export class SandboxWorkspace {
     }
   }
 
-  public resolveProposal(
-    id: number,
-    action: 'approve' | 'reject',
-    options?: { gatePassed?: boolean }
-  ): SandboxStatePayload {
+  public async resolveProposal(id: number, action: 'approve' | 'reject' | 'repair'): Promise<SandboxStatePayload> {
+    // Finish asynchronous setup before reading the row. Check and write synchronously.
+    const engine = action === 'approve' ? await getQuickJS() : undefined
     const row = this.db
       .prepare(
         'SELECT id, file, kind, stamp, run, status, agent, old_content, new_content FROM snapshots WHERE id = ?'
@@ -783,9 +782,21 @@ export class SandboxWorkspace {
       throw Object.assign(new Error(`Proposal #${id} is already ${row.status}.`), { statusCode: 409 })
     }
 
+    if (action === 'repair') {
+      // Never turn imported text or arbitrary edits into executable checks.
+      const scenario = REAL_WORLD_SCENARIOS.find(s => s.targetFile === row.file && s.editedContent === row.new_content)
+      if (!scenario || row.old_content !== (scenario.baselineFileContent ?? INITIAL_FILES[row.file])
+          || this.readWorkspaceFile(row.file) !== row.new_content) {
+        throw Object.assign(new Error('No matching built-in repair. Inspect the latest diff instead.'), { statusCode: 409 })
+      }
+      this.insertSnapshot({
+        file: row.file, kind: 'Proposal', stamp: 'Pending', run: 'Restore verified baseline',
+        status: 'Pending', agent: 'IntentGuard', oldContent: row.new_content, newContent: row.old_content
+      })
+    }
     if (action === 'approve') {
-      if (options?.gatePassed === false) {
-        throw Object.assign(new Error('IntentGuard blocked approval until all checks pass.'), { statusCode: 409 })
+      if (!engine || !verifyProposal(engine, row.file, row.new_content)) {
+        throw Object.assign(new Error('IntentGuard blocked this proposal. The stored change failed its server check. Reject it and restore the modified snapshot.'), { statusCode: 409 })
       }
       const currentDisk = this.readWorkspaceFile(row.file)
       if (currentDisk !== row.old_content) {
@@ -796,6 +807,10 @@ export class SandboxWorkspace {
       }
       if (row.new_content !== null) {
         this.writeWorkspaceFile(row.file, row.new_content)
+        this.insertSnapshot({
+          file: row.file, kind: 'Modified', stamp: 'Just now', run: 'Approved proposal #' + id,
+          oldContent: row.old_content, newContent: row.new_content
+        })
       }
     }
 
@@ -808,7 +823,6 @@ export class SandboxWorkspace {
     this.clearWorkspaceDir()
     this.projectLabel = 'Fieldnotes Sandbox (Built-in)'
     this.db.prepare('DELETE FROM snapshots').run()
-    this.db.prepare("DELETE FROM sqlite_sequence WHERE name = 'snapshots'").run()
     this.seedBaseline()
     return this.getState()
   }

@@ -44,7 +44,7 @@ describe('UndoAI Core Recovery, Sandbox & Path Safety', () => {
     }
   })
 
-  it('runs real node:sqlite sandbox mistake simulation, selective restore, conflict check, stale proposal rejection, and restart recovery', () => {
+  it('runs real node:sqlite sandbox mistake simulation, selective restore, conflict check, stale proposal rejection, and restart recovery', async () => {
     const workspace = new SandboxWorkspace()
     const { workspaceDir, dbPath } = workspace
 
@@ -78,18 +78,10 @@ describe('UndoAI Core Recovery, Sandbox & Path Safety', () => {
       assert.match(workspace.readWorkspaceFile('src/theme.css') ?? '', /#14B8A6/)
       assert.ok(cssSnapId > 0)
 
-      // Stale proposal rejection: approving proposal when gatePassed=false is rejected
-      assert.throws(
-        () => workspace.resolveProposal(proposalId, 'approve', { gatePassed: false }),
-        (err: unknown) => (err as { statusCode?: number }).statusCode === 409
-      )
-
-      // Stale proposal rejection: disk diverged from proposal baseline
+      await assert.rejects(workspace.resolveProposal(proposalId, 'approve'), /IntentGuard/)
       workspace.writeWorkspaceFile('src/cart.ts', '// diverged after proposal queued\n')
-      assert.throws(
-        () => workspace.resolveProposal(proposalId, 'approve', { gatePassed: true }),
-        (err: unknown) => (err as { statusCode?: number }).statusCode === 409
-      )
+      await assert.rejects(workspace.resolveProposal(proposalId, 'approve'), /IntentGuard/)
+      assert.match(workspace.readWorkspaceFile('src/cart.ts')!, /diverged/)
 
       // Restart recovery: close DB and reopen same workspace + sqlite file
       const countBeforeRestart = workspace.getSnapshots().length
@@ -267,7 +259,7 @@ describe('Phase 3: ArgosX Security Hardening & HTTP Endpoints', () => {
   const prevAllowedOrigin = process.env.ALLOWED_ORIGIN
   let server: http.Server
   let baseUrl = ''
-  let sandboxRef: SandboxWorkspace
+  let sandboxRef: { dispose(): void }
 
   after(() => {
     process.env.NODE_ENV = prevNodeEnv
@@ -594,3 +586,60 @@ describe('Real-World Prompt Scenarios & Prompt Root Cause Analysis', () => {
 
 
 
+
+describe('Server-enforced workbench checks', () => {
+  it('checks the stored code for every scenario and applies only a verified repair', async () => {
+    const workspace = new SandboxWorkspace()
+    try {
+      for (const scenario of REAL_WORLD_SCENARIOS) {
+        workspace.reset()
+        const run = workspace.simulateScenario(scenario.id)
+        const id = run.createdIds.at(-1)!
+        await assert.rejects(workspace.resolveProposal(id, 'approve'), /IntentGuard/)
+        const staged = await workspace.resolveProposal(id, 'repair')
+        const fix = staged.snapshots.find(x => x.status === 'Pending')!
+        assert.equal(workspace.readWorkspaceFile(fix.file), fix.old)
+        workspace.writeWorkspaceFile(fix.file, 'newer edit')
+        await assert.rejects(workspace.resolveProposal(fix.id, 'approve'), /Stale/)
+        assert.equal(workspace.readWorkspaceFile(fix.file), 'newer edit')
+        workspace.writeWorkspaceFile(fix.file, fix.old!)
+        await workspace.resolveProposal(fix.id, 'approve')
+        assert.equal(workspace.readWorkspaceFile(fix.file), fix.body)
+        await assert.rejects(workspace.resolveProposal(fix.id, 'approve'), /already/)
+      }
+    } finally { workspace.dispose() }
+  })
+
+  it('isolates visitors and ignores client approval claims', async () => {
+    const { app, sandbox } = createUndoAiApp()
+    const server = app.listen(0, '127.0.0.1')
+    try {
+      await new Promise<void>(resolve => server.once('listening', resolve))
+      const url = 'http://127.0.0.1:' + (server.address() as { port: number }).port + '/api/sandbox/'
+      const state = (cookie = '') => fetch(url + 'state', { headers: { cookie } })
+      const post = (cookie: string, route: string, body = {}) => fetch(url + route, {
+        method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body)
+      })
+      const a = await state(), b = await state()
+      const cookie = (r: Response) => r.headers.get('set-cookie')!.split(';')[0]
+      assert.match(a.headers.get('set-cookie')!, /HttpOnly/)
+      const first = await a.json(), second = await b.json()
+      assert.notEqual(first.workspaceId, second.workspaceId)
+      const change = await (await post(cookie(a), 'simulate-mistake')).json()
+      const route = 'proposals/' + change.createdIds.at(-1) + '/approve'
+      for (const body of [{ gatePassed: true }, {}]) {
+        const blocked = await post(cookie(a), route, body)
+        assert.equal(blocked.status, 409)
+        assert.match(await blocked.text(), /IntentGuard/)
+      }
+      assert.equal((await post(cookie(b), route)).status, 404)
+      assert.equal((await post('', route)).status, 409)
+      assert.deepEqual(await (await state(cookie(b))).json(), second)
+      await post(cookie(b), 'reset')
+      assert.deepEqual((await (await state(cookie(a))).json()).files, change.state.files)
+      await post(cookie(a), 'reset')
+      await post(cookie(a), 'simulate-mistake')
+      assert.equal((await post(cookie(a), route)).status, 404)
+    } finally { server.close(); sandbox.dispose() }
+  })
+})

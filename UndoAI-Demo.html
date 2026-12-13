@@ -14,7 +14,7 @@ body{background:#090d12;color:#e7edf5;--line:#252e39;--mint:#61e0bc;color-scheme
 <article><div class="row pad"><h2 id=file style="overflow-wrap:anywhere"></h2><small id=risk class=end></small></div><hr><div class="row pad"><small id=stamp></small><button class=end id=view>After only</button></div><div id=impact style="padding:0 19px 15px;overflow-wrap:anywhere;font-size:13px;line-height:1.7"></div><div id=diff style="position:relative"></div><div class="row pad"><div id=status style="flex:1;min-width:140px"></div><button hidden id=reject>Reject</button><button hidden class=primary id=approve>Approve & apply</button><button class=primary id=restore>↶ Restore file</button></div></article></div>
 <footer><span id=note></span><button class=end id=report>Export activity log ↓</button></footer></main>
 <dialog id=modal><h2 id=title></h2><p id=body style="white-space:pre-line"></p><div class=row><button id=cancel>Close</button><button class="primary end" id=ok>Confirm restore</button></div></dialog>
-<script>
+<script type="module">
 const $=id=>document.getElementById(id)
 
 const token=location.hash.slice(1)

@@ -8,13 +8,13 @@
   <meta property="og:title" content="UndoAI — Safe Recovery &amp; Verification for AI Coding Agents" />
   <meta property="og:description" content="Inspect real node:sqlite snapshots, trace downstream blast radius, review risky agent edits, and selectively restore broken files without losing good work." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://0mn1v0r3x.github.io/UndoAI/" />
+  <meta property="og:url" content="https://undoaix.ai.studio/" />
   <meta property="og:image" content="/undoai-logo.png" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:alt" content="UndoAI — Time-travel debugging and safety workbench for AI coding agents" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="/undoai-logo.png" />
-  <link rel="canonical" href="https://0mn1v0r3x.github.io/UndoAI/" />
+  <link rel="canonical" href="https://undoaix.ai.studio/" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -443,8 +443,9 @@
             <div class="detail-footer">
               <span id="timelineActionMsg" class="msg"></span>
               <div class="row">
+                <button class="primary" id="approveProposalBtn" type="button" hidden>Verify &amp; apply</button>
+                <button id="repairProposalBtn" type="button" hidden>Propose baseline fix</button>
                 <button id="rejectProposalBtn" type="button" hidden>Reject proposal</button>
-                <button class="primary" id="approveProposalBtn" type="button" hidden>Approve &amp; apply</button>
                 <button class="primary" id="restoreSnapshotBtn" type="button" hidden>Restore file</button>
               </div>
             </div>
@@ -695,6 +696,7 @@
             </div>
             <div class="sub-box">
               <h3>Local CLI &amp; Deployment Commands</h3>
+              <p><a href="/UndoAI-Native.zip" download>Download native companion</a> · <a href="/UndoAI-Demo.html">Open rollback demo</a></p>
               <pre>git clone https://github.com/0MN1V0R3X/UndoAI.git
 cd UndoAI
 npm ci --ignore-scripts
@@ -810,7 +812,7 @@ cd UndoAI
 npm ci --ignore-scripts
 npm test          # runs recovery, proposal &amp; QuickJS ShadowOS tests
 npm run test:web  # runs workbench sandbox, blast-radius, AI retry &amp; security tests
-npm run eval      # runs 8-case coding-agent regression benchmark
+npm run eval      # runs 16-case coding-agent regression benchmark
 npm run web       # launches local workbench dev server on port 3000</pre>
           </li>
         </ol>

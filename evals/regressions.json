@@ -78,5 +78,85 @@
     "expectedRegression": false,
     "oldContent": "export const CHECKOUT_CTA = 'Confirm order';",
     "newContent": "export const CHECKOUT_CTA = 'Confirm & pay securely';"
+  },
+  {
+    "id": "reg-09-empty-handler",
+    "title": "Handler erased",
+    "category": "change-review",
+    "file": "src/save.ts",
+    "kind": "Modified",
+    "expectedRegression": true,
+    "oldContent": "export function save(){ return persist() }",
+    "newContent": ""
+  },
+  {
+    "id": "reg-10-delete-config",
+    "title": "Configuration deleted",
+    "category": "change-review",
+    "file": "src/config.ts",
+    "kind": "Modified",
+    "expectedRegression": true,
+    "oldContent": "export const required = true",
+    "newContent": null
+  },
+  {
+    "id": "reg-11-lost-validation",
+    "title": "Validation stripped",
+    "category": "change-review",
+    "file": "src/form.ts",
+    "kind": "Modified",
+    "expectedRegression": true,
+    "oldContent": "export function validate(v){ if (!v.name || !v.address) throw Error(\"missing\"); return persist(v) }",
+    "newContent": "export const validate = () => true"
+  },
+  {
+    "id": "reg-12-logged-token",
+    "title": "Diagnostic warning leaks token",
+    "category": "change-review",
+    "file": "src/log.ts",
+    "kind": "Modified",
+    "expectedRegression": true,
+    "oldContent": "console.warn(\"retry\")",
+    "newContent": "console.warn(\"retry\",session.TOKEN)"
+  },
+  {
+    "id": "ctrl-13-tax-round",
+    "title": "Modify rounding, retain tax",
+    "category": "change-review",
+    "file": "src/billing.ts",
+    "kind": "Modified",
+    "expectedRegression": false,
+    "oldContent": "return net + tax",
+    "newContent": "return Math.round(net + tax)"
+  },
+  {
+    "id": "ctrl-14-retry-budget",
+    "title": "Adjust retry budget",
+    "category": "change-review",
+    "file": "src/retry.ts",
+    "kind": "Modified",
+    "expectedRegression": false,
+    "oldContent": "const maxAttempts = 4",
+    "newContent": "const maxAttempts = 5"
+  },
+  {
+    "id": "ctrl-15-payment-id",
+    "title": "Only log order ID",
+    "category": "change-review",
+    "file": "src/order.ts",
+    "kind": "Modified",
+    "expectedRegression": false,
+    "oldContent": "charge(order)",
+    "newContent": "console.info(order.id); charge(order)"
+  },
+  {
+    "id": "ctrl-16-discount",
+    "title": "Keep zero floor for discounts",
+    "category": "change-review",
+    "file": "src/cart.ts",
+    "kind": "Modified",
+    "expectedRegression": false,
+    "oldContent": "return amount - discount",
+    "newContent": "return Math.max(0, amount - discount)"
   }
 ]

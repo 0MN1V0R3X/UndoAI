@@ -17,6 +17,8 @@ export default defineConfig(() => {
         closeBundle(error?: Error): void {
           if (error) return
           const distDir = path.resolve(rootDir, 'dist')
+          fs.copyFileSync(path.join(rootDir, 'UndoAI-Native.zip'), path.join(distDir, 'UndoAI-Native.zip'))
+          fs.copyFileSync(path.join(distDir, 'workbench.html'), path.join(distDir, 'index.html'))
           const srcAssets = path.resolve(rootDir, 'src/assets')
           const distAssets = path.resolve(distDir, 'src/assets')
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
@@ -32,9 +34,7 @@ export default defineConfig(() => {
     },
     build: {
       outDir: 'dist',
-      rollupOptions: {
-        input: path.resolve(rootDir, 'workbench.html')
-      }
+      rollupOptions: { input: ['workbench.html', 'UndoAI-Demo.html'] }
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',

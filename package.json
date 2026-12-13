@@ -21,6 +21,7 @@
     "web:start": "node server.ts",
     "build": "vite build",
     "preview": "vite preview",
+    "test:production": "npm run build && node tests/production.cjs",
     "test:web": "node --test tests/undoai.test.ts",
     "eval": "node evals/run-eval.mjs",
     "lint": "tsc --noEmit"
